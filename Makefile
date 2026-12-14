@@ -1,0 +1,66 @@
+# Fun Day. Run `make` to see the commands. Change the port with `make start PORT=4000`.
+PORT ?= 3000
+HOST ?= 0.0.0.0
+# `make share` saves the address teammates use here
+-include .share.mk
+PUBLIC_URL ?=
+
+NODE    := $(shell command -v node)
+UNIT    := $(HOME)/.config/systemd/user/funday.service
+CTL     := systemctl --user
+WIN_PS  := powershell.exe -NoProfile -Command
+export PORT HOST PUBLIC_URL
+
+.DEFAULT_GOAL := help
+.PHONY: help check start test deploy stop restart status logs uninstall share unshare
+
+help: ## Show these commands
+	@grep -hE '^[a-z]+:.*##' $(firstword $(MAKEFILE_LIST)) | awk -F ':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+
+check:
+	@test -n "$(NODE)" || { echo "Node isn't installed. Run: sudo apt install nodejs"; exit 1; }
+	@"$(NODE)" -e 'if (+process.versions.node.split(".")[0] < 18) { console.error("Fun Day needs Node 18 or later. This is " + process.version); process.exit(1) }'
+
+start: check ## Run here until you press Ctrl+C
+	@exec "$(NODE)" server.js
+
+test: check ## Run the tests
+	@"$(NODE)" --test test/
+
+deploy: check ## Run in the background, and whenever WSL starts
+	@mkdir -p "$(dir $(UNIT))"
+	@printf '%s\n' '[Unit]' 'Description=Fun Day team games' '[Service]' 'WorkingDirectory=$(CURDIR)' \
+	  'Environment="PORT=$(PORT)" "HOST=$(HOST)" "PUBLIC_URL=$(PUBLIC_URL)"' \
+	  'ExecStart="$(NODE)" server.js' 'Restart=on-failure' 'RestartSec=3' '[Install]' 'WantedBy=default.target' > "$(UNIT)"
+	@$(CTL) daemon-reload && $(CTL) enable -q funday && $(CTL) restart funday
+	@for i in 1 2 3 4 5 6 7 8 9 10; do curl -fs "http://localhost:$(PORT)/api/games" >/dev/null && $(CTL) -q is-active funday && { echo "Fun Day is running at http://localhost:$(PORT)"; exit 0; }; sleep 1; done; \
+	  echo "Fun Day didn't start. Here's the log:"; journalctl --user -u funday -n 15 --no-pager; exit 1
+
+stop: ## Stop the background app
+	@$(CTL) stop funday && echo "Stopped."
+
+restart: ## Restart the background app after code changes
+	@$(CTL) restart funday && echo "Restarted."
+
+status: ## Is the background app running?
+	@$(CTL) status funday --no-pager || true
+
+logs: ## Follow the background app's log
+	@journalctl --user -u funday -f
+
+uninstall: ## Remove the background app (saved rooms are kept)
+	@$(CTL) disable -q --now funday 2>/dev/null || true
+	@rm -f "$(UNIT)" && $(CTL) daemon-reload && echo "Removed."
+
+share: ## Let teammates on your network join (asks for Windows admin)
+	@ip=$$($(WIN_PS) '(Get-NetIPConfiguration | Where-Object { $$_.IPv4DefaultGateway -and $$_.NetAdapter.Status -eq "Up" } | Select-Object -First 1).IPv4Address.IPAddress' | tr -d '\r'); \
+	  test -n "$$ip" || { echo "Couldn't find this computer's network address."; exit 1; }; \
+	  f=$$(wslpath -w tools/wsl-share.ps1); \
+	  $(WIN_PS) "\$$p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"$$f\" -Ip $$ip -Port $(PORT)'; exit \$$p.ExitCode" || { echo "Sharing wasn't turned on."; exit 1; }; \
+	  echo "PUBLIC_URL := http://$$ip:$(PORT)" > .share.mk; \
+	  echo "Teammates can use http://$$ip:$(PORT). Run 'make start' or 'make deploy' again so links use it."
+
+unshare: ## Stop sharing on your network
+	@f=$$(wslpath -w tools/wsl-share.ps1); \
+	  $(WIN_PS) "\$$p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"$$f\" -Port $(PORT) -Off'; exit \$$p.ExitCode" || { echo "Sharing is still on."; exit 1; }; \
+	  rm -f .share.mk; echo "Sharing is off. Run 'make start' or 'make deploy' again."

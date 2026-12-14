@@ -1,0 +1,83 @@
+# Design
+
+## Architecture
+
+One Node process (version 18 or later) with no dependencies. The browser sends moves as POST requests and receives its own view of the game over server-sent events.
+
+```
+browser ── POST /do ──► server.js ─► rooms.js ─► games/<id>.js
+   ▲                        │            │
+   └── live view (SSE) ─────┘◄─ viewFor(room, player)
+```
+
+**Why a server:** Secret Santa matches and lies must not reach other players' browsers, where developer tools would show them. The server filters every update per player.
+
+**Why server-sent events:** updates only flow one way, browsers reconnect by themselves, and no library is needed.
+
+## A game's life
+
+1. The host starts. `start()` builds the state and the current players get seats.
+2. A player moves. `act()` validates and records it.
+3. If `waiting()` is empty, `next()` runs at once. If it's `null`, the host presses the button.
+4. Every connected player gets a fresh `view()`.
+5. Phase `end` shows results. "Back to lobby" clears the game.
+
+| Game | Phases (**bold**: the host moves it on) |
+|---|---|
+| story | write × turns, **read** × lines × stories, vote, end |
+| gifts | ideas, vote, pick, agree (a "no" redraws once all have answered), **done**, end |
+| truth | fill, then (guess, **tally**, **reveal**) × players, end |
+| excuses | (write, vote, **result** × 3 awards) × rounds, end |
+
+`step` is `<run>.<n>`: which game in this room, and which step of it. Moves carry the step they were made in, so late or double clicks are rejected.
+
+## API
+
+| Route | Purpose |
+|---|---|
+| `GET /api/games` | Game list with rules and settings; a network address to share when opened on localhost |
+| `POST /api/rooms` `{name, game}` | Create. Returns `{code, token}` |
+| `GET /api/rooms/:code` | Does it exist, and which game |
+| `POST /api/rooms/:code/join` `{name}` | Join. Returns `{code, token}` |
+| `GET /api/rooms/:code/events?token=` | Live view |
+| `POST /api/rooms/:code/do` `{token, type, step, …}` | Host: `game option start next flip lobby kick` (`flip {key}` switches a game's mid-game setting, if the module exports `flip`). Anyone: `act leave claim react` |
+
+The live view also carries `timeLeft` (milliseconds, or null) and the reaction list. A reaction arrives as a separate message, `{react: {emoji, name}}`.
+
+## Room state
+
+`code, host, players[{id, token, name, left}], game, opts, run, seats[ids], g (game state or null), notice, touched, deadline, armed`
+
+`deadline` is when the turn timer runs out (or null). `armed` is the step it was set for, so it's only set once per step.
+
+Rooms are kept in memory and saved to `data/rooms.json` within half a second of a change. They're deleted after 30 days without activity.
+
+## Privacy
+
+- The token in the player's browser storage is their identity. Losing it means rejoining under a new name.
+- Gift ideas are stored without an author and shuffled before anyone sees them.
+- Players, including the host, can't see others' secrets. **Whoever runs the server can**, by reading `data/rooms.json`.
+- Anyone with a code can join, so codes shouldn't be posted publicly.
+
+## Gift matching
+
+Each player is given a random receiver, anyone but themselves (not one big ring, which would hint at who your Santa is). Random swaps of receivers and gifts, never giving anyone themselves, then improve the score: 5 for a gift the giver offered, and 5, 4 or 3 for the receiver's first, second or third choice. The best of 12 attempts is kept.
+
+## Running in WSL
+
+The `Makefile` runs the app directly, or as a systemd user service with `make deploy`. `HOST`, `PORT` and `PUBLIC_URL` configure the server.
+
+WSL's own address can't be reached from other computers. `make share` forwards the port on Windows' network address to localhost, which WSL relays, and adds a firewall rule for the local subnet only. It saves the address in `.share.mk` so copied links use it.
+
+## Look and feel
+
+Fairground tickets on a plum night. Each game owns one ticket colour, used for its ticket, room edge and selected choices.
+
+| Token | Value |
+|---|---|
+| Night / paper / ink | `#24143b` / `#ffffff` / `#24143b` |
+| Story / gifts / truth / excuses | `#ff7a5c` / `#4ecb8d` / `#84a0ff` / `#ffc93c` |
+| Headings | Slab serif: Rockwell, then fallbacks |
+| Text | System sans |
+
+Live updates redraw only the parts of the page that changed, and unsent text is kept, so nobody loses a half-written line.

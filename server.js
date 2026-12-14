@@ -1,0 +1,144 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GameError } from './games/util.js';
+import * as R from './rooms.js';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.PORT || 3000);
+const HOST = process.env.HOST || undefined;
+const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, ''); // the address teammates use, if not this one
+const WSL = /microsoft/i.test(os.release()); // its own address can't be reached from other computers
+const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
+const SAVE = path.join(DATA, 'rooms.json');
+
+// ---- saving: rooms survive a restart, so a gift draw isn't lost overnight
+if (fs.existsSync(SAVE)) {
+  try { for (const r of JSON.parse(fs.readFileSync(SAVE, 'utf8'))) R.rooms.set(r.code, r); }
+  catch { fs.copyFileSync(SAVE, `${SAVE}.bad`); console.error('Could not read the saved rooms. Kept a copy as rooms.json.bad and started fresh.'); }
+}
+function saveNow() {
+  try {
+    fs.mkdirSync(DATA, { recursive: true });
+    fs.writeFileSync(`${SAVE}.tmp`, JSON.stringify([...R.rooms.values()]), { mode: 0o600 });
+    fs.renameSync(`${SAVE}.tmp`, SAVE);
+  } catch (e) { console.error('Could not save rooms:', e.message); }
+}
+let saveTimer = null;
+const save = () => { saveTimer ??= setTimeout(() => { saveTimer = null; saveNow(); }, 500); };
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); process.exit(0); });
+
+// ---- live updates
+const streams = new Map(); // code -> Set of { res, token }
+const send = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
+function broadcast(room) {
+  for (const s of streams.get(room.code) ?? []) {
+    const p = R.rooms.has(room.code) && R.playerBy(room, s.token);
+    if (p) send(s.res, R.viewFor(room, p)); else { send(s.res, { gone: true }); s.res.end(); }
+  }
+}
+setInterval(() => { for (const set of streams.values()) for (const s of set) s.res.write(': ping\n\n'); }, 25_000).unref();
+setInterval(() => { R.sweep(); save(); }, 3600_000).unref();
+setInterval(() => { const changed = R.tick(); for (const room of changed) broadcast(room); if (changed.length) save(); }, 1000).unref();
+function shout(room, data) { for (const s of streams.get(room.code) ?? []) send(s.res, data); }
+
+// ---- http
+/** This computer's address for teammates: skips dead links, and prefers real adapters over virtual ones. */
+function lan() {
+  const found = Object.entries(os.networkInterfaces()).flatMap(([name, list]) => list.map((i) => ({ ...i, virtual: /vethernet|virtual|vmware|wsl|docker|loopback/i.test(name) })))
+    .filter((i) => i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.'));
+  return (found.find((i) => !i.virtual) ?? found[0])?.address;
+}
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
+const HEADERS = {
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+};
+const FILES = new Map(fs.readdirSync(path.join(ROOT, 'public')).map((f) => [`/${f}`, path.join(ROOT, 'public', f)]));
+const json = (res, status, data) => {
+  res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(data));
+};
+async function body(req) {
+  if (!/^application\/json/.test(req.headers['content-type'] || '')) throw new GameError('Expected JSON.');
+  const parts = []; let size = 0;
+  for await (const c of req) { if ((size += c.length) > 20_000) throw new GameError('That’s too long.'); parts.push(c); }
+  let d;
+  try { d = JSON.parse(Buffer.concat(parts).toString()); } catch { throw new GameError('Bad request.'); }
+  return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
+}
+
+async function route(req, res) {
+  const url = new URL(req.url, 'http://x'), seg = url.pathname.split('/').filter(Boolean);
+  if (seg[0] === 'api') {
+    if (seg[1] === 'games' && req.method === 'GET') {
+      const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host || ''), ip = lan();
+      return json(res, 200, { games: R.catalogue, share: !local ? '' : PUBLIC_URL || (ip && !WSL ? `http://${ip}:${server.address().port}` : '') });
+    }
+    if (seg[1] !== 'rooms') return json(res, 404, { error: 'Not found.' });
+    if (seg.length === 2 && req.method === 'POST') {
+      const d = await body(req);
+      const { room, player } = R.createRoom(d.name, d.game);
+      save();
+      return json(res, 200, { code: room.code, token: player.token });
+    }
+    const room = R.getRoom(seg[2] ?? '');
+    if (!room) return json(res, 404, { error: 'We can’t find a room with that code. Check it and try again.' });
+    if (seg.length === 3 && req.method === 'GET') return json(res, 200, { code: room.code, game: room.game, playing: !!room.g });
+    if (seg[3] === 'events' && req.method === 'GET') {
+      const token = url.searchParams.get('token'), p = R.playerBy(room, token);
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
+      if (!p) { send(res, { gone: true }); return res.end(); }
+      const s = { res, token }, set = streams.get(room.code) ?? new Set();
+      streams.set(room.code, set); set.add(s);
+      R.connected(p.id); broadcast(room);
+      res.on('close', () => {
+        set.delete(s);
+        if (!set.size && streams.get(room.code) === set) streams.delete(room.code);
+        R.disconnected(p.id); broadcast(room);
+      });
+      return;
+    }
+    if (req.method === 'POST') {
+      const d = await body(req);
+      if (seg[3] === 'join') {
+        const p = R.join(room, d.name);
+        save(); broadcast(room);
+        return json(res, 200, { code: room.code, token: p.token });
+      }
+      if (seg[3] === 'do') {
+        const p = R.playerBy(room, d.token);
+        if (!p) return json(res, 403, { error: 'You’re no longer in this room.' });
+        if (d.type === 'react') { const r = R.react(room, p, d.emoji); if (r) shout(room, { react: r }); return json(res, 200, { ok: true }); }
+        R.perform(room, p, d);
+        save(); broadcast(room);
+        return json(res, 200, { ok: true });
+      }
+    }
+    return json(res, 404, { error: 'Not found.' });
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed.' });
+  const page = seg.length === 0 || (seg.length === 1 && !seg[0].includes('.'));
+  const file = FILES.get(url.pathname) ?? (page ? FILES.get('/index.html') : null);
+  if (!file) return json(res, 404, { error: 'Not found.' });
+  res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
+  res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(file));
+}
+
+const server = http.createServer((req, res) => {
+  route(req, res).catch((e) => {
+    const known = e instanceof GameError;
+    if (!known) console.error(e);
+    if (res.headersSent) res.end(); else json(res, known ? 400 : 500, { error: known ? e.message : 'Something went wrong. Try again.' });
+  });
+});
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Stop what's using it, or pick another with PORT.` : e.message);
+  process.exit(1);
+});
+server.listen(PORT, HOST, () => {
+  const p = server.address().port, ip = lan(), near = PUBLIC_URL || (ip && !WSL ? `http://${ip}:${p}` : '');
+  console.log(`Fun Day is running\n  On this computer:  http://localhost:${p}${near ? `\n  Same network:      ${near}` : ''}`);
+});

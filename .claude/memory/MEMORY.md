@@ -1,0 +1,1 @@
+- [Claude files stay in the project](claude-files-stay-in-project.md) — settings, skills, agents and memory live in funday/.claude, never ~/.claude

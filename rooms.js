@@ -1,0 +1,181 @@
+// Rooms: who is in, which game is on, and what each player may see.
+import { randomBytes, randomInt } from 'node:crypto';
+import * as story from './games/story.js';
+import * as gifts from './games/gifts.js';
+import * as truth from './games/truth.js';
+import * as excuses from './games/excuses.js';
+import { fail, text } from './games/util.js';
+
+export const games = { story, gifts, truth, excuses };
+export const catalogue = Object.values(games).map((m) => m.meta);
+export const rooms = new Map();
+
+const REACTIONS = ['😂', '😮', '👏', '🔥', '💀', '❤️'], REACT_GAP_MS = 400;
+const lastReact = new Map(); // playerId -> time of their last reaction
+const MAX_PLAYERS = 30, AWAY_MS = 20_000, KEEP_MS = 30 * 864e5;
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
+const bootedAt = Date.now();
+const online = new Map(); // playerId -> open connections
+const leftAt = new Map(); // playerId -> when they went offline
+
+const gameOf = (id) => (Object.hasOwn(games, id) ? games[id] : fail('Pick a game.'));
+const defaults = (id) => Object.fromEntries(gameOf(id).meta.options.map((o) => [o.key, o.def]));
+const find = (room, id) => room.players.find((p) => p.id === id);
+const nameIn = (room) => (id) => find(room, id)?.name ?? 'Someone';
+const here = (room) => room.players.filter((p) => !p.left);
+const active = (room) => room.seats.filter((id) => here(room).some((p) => p.id === id));
+const isOver = (room) => ['done', 'end'].includes(room.g?.phase);
+const stepOf = (room) => `${room.run}.${room.g?.n ?? 0}`;
+
+export function createRoom(name, gameId) {
+  gameOf(gameId);
+  const who = text(name, 20, 'your name');
+  let code;
+  do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
+  const room = { code, host: null, players: [], game: gameId, opts: defaults(gameId), run: 0, seats: [], g: null, notice: '', touched: Date.now() };
+  const player = addPlayer(room, who);
+  room.host = player.id;
+  rooms.set(code, room);
+  return { room, player };
+}
+function addPlayer(room, name) {
+  const p = { id: randomBytes(6).toString('hex'), token: randomBytes(18).toString('base64url'), name, left: false };
+  room.players.push(p);
+  return p;
+}
+export const getRoom = (code) => rooms.get(String(code).toUpperCase());
+export const playerBy = (room, token) => room.players.find((p) => !p.left && p.token === token);
+export function join(room, name) {
+  const who = text(name, 20, 'your name');
+  if (here(room).length >= MAX_PLAYERS) fail(`This room is full (${MAX_PLAYERS} players).`);
+  if (room.players.some((p) => p.name.toLowerCase() === who.toLowerCase())) fail('Someone here already has that name. Try another.');
+  room.touched = Date.now();
+  return addPlayer(room, who);
+}
+export function connected(id) { online.set(id, (online.get(id) || 0) + 1); leftAt.delete(id); }
+export function disconnected(id) {
+  const n = (online.get(id) || 1) - 1;
+  if (n > 0) online.set(id, n); else { online.delete(id); leftAt.set(id, Date.now()); }
+}
+export function sweep() { for (const [code, r] of rooms) if (Date.now() - r.touched > KEEP_MS) rooms.delete(code); }
+
+/** Start the turn timer when a new timed step begins; clear it otherwise. */
+function arm(room) {
+  const step = stepOf(room);
+  if (room.armed === step) return;
+  room.armed = step;
+  const factor = room.g && games[room.game].meta.timed?.[room.g.phase], secs = +(room.opts.timer || 0);
+  const live = factor && secs && games[room.game].waiting(room.g, active(room))?.length;
+  room.deadline = live ? Date.now() + secs * factor * 1000 : null;
+}
+/** Rooms whose timer has run out move on as if the host pressed continue. Returns the rooms that changed. */
+export function tick(now = Date.now()) {
+  const changed = [];
+  for (const room of rooms.values()) {
+    if (!room.deadline || room.deadline > now) continue;
+    room.deadline = null;
+    try { games[room.game].next(room.g, active(room)); settle(room); }
+    catch (e) { room.notice = `Time’s up, but the game can’t move on: ${e.message} The host decides.`; }
+    arm(room); changed.push(room);
+  }
+  return changed;
+}
+/** A reaction is shown to everyone once and never saved. */
+export function react(room, player, emoji) {
+  if (!REACTIONS.includes(emoji)) fail('Unknown reaction.');
+  if (Date.now() - (lastReact.get(player.id) ?? 0) < REACT_GAP_MS) return null;
+  lastReact.set(player.id, Date.now());
+  return { emoji, name: player.name };
+}
+
+function toLobby(room, notice = '') {
+  room.g = null; room.seats = []; room.notice = notice; room.run++;
+  room.players = room.players.filter((p) => !p.left);
+}
+/** Keep moving while nobody is left to wait for. */
+function settle(room) {
+  if (!room.g) return;
+  if (active(room).length < 2 && !isOver(room)) return toLobby(room, 'Too many people left, so the game ended.');
+  const m = games[room.game];
+  while (m.waiting(room.g, active(room))?.length === 0) m.next(room.g, active(room));
+}
+function remove(room, id) {
+  const p = here(room).find((x) => x.id === id) ?? fail('That person has already left.');
+  if (room.g) p.left = true; else room.players = room.players.filter((x) => x !== p);
+  if (room.host === id) room.host = (here(room).find((x) => online.has(x.id)) ?? here(room)[0])?.id ?? null;
+  if (!room.host) { rooms.delete(room.code); return; }
+  if (room.g && active(room).length >= 2) games[room.game].left?.(room.g, active(room));
+  settle(room);
+}
+
+const hostOnly = {
+  game(room, d) {
+    if (room.g) fail('Finish this game first.');
+    gameOf(d.game);
+    room.game = d.game; room.opts = defaults(d.game); room.notice = '';
+  },
+  option(room, d) {
+    if (room.g) fail('Finish this game first.');
+    const o = gameOf(room.game).meta.options.find((x) => x.key === d.key) ?? fail('Unknown setting.');
+    const v = String(d.value ?? '');
+    if (o.values && !o.values.some(([k]) => k === v)) fail('Unknown setting.');
+    room.opts[o.key] = o.values ? v : v.slice(0, o.text);
+  },
+  start(room) {
+    if (room.g) fail('The game has already started.');
+    const m = gameOf(room.game), ids = here(room).map((p) => p.id);
+    if (ids.length < m.meta.min) fail(`You need at least ${m.meta.min} players.`);
+    room.seats = ids; room.run++; room.notice = '';
+    room.g = m.start([...ids], room.opts);
+  },
+  next(room, d) {
+    if (!room.g || room.g.phase === 'end' || d.step !== stepOf(room)) return; // stale or double click
+    games[room.game].next(room.g, active(room));
+    settle(room);
+  },
+  flip(room, d) {
+    const m = games[room.game];
+    if (!room.g || room.g.phase === 'end' || !m.flip) fail('That can’t be changed now.');
+    m.flip(room.g, String(d.key ?? ''));
+  },
+  lobby(room) { if (room.g) toLobby(room); },
+  kick(room, d) { if (d.id === room.host) fail('You can’t remove yourself.'); remove(room, d.id); },
+};
+const anyone = {
+  act(room, d, p) {
+    if (!room.g) fail('The game hasn’t started.');
+    if (!active(room).includes(p.id)) fail('You’ll be in the next game.');
+    if (d.step !== stepOf(room)) fail('The game has moved on.');
+    games[room.game].act(room.g, p.id, d.data && typeof d.data === 'object' ? d.data : {}, active(room));
+    settle(room);
+  },
+  leave(room, d, p) { remove(room, p.id); },
+  claim(room, d, p) {
+    if (online.has(room.host)) fail('The host is back.');
+    if (Date.now() - (leftAt.get(room.host) ?? bootedAt) < AWAY_MS) fail('Give the host a few more seconds.');
+    room.host = p.id;
+  },
+};
+export function perform(room, player, d) {
+  if (Object.hasOwn(hostOnly, d.type)) {
+    if (room.host !== player.id) fail('Only the host can do that.');
+    hostOnly[d.type](room, d);
+  } else if (Object.hasOwn(anyone, d.type)) anyone[d.type](room, d, player);
+  else fail('Unknown action.');
+  arm(room);
+  room.touched = Date.now();
+}
+
+/** Everything one player is allowed to see. */
+export function viewFor(room, me) {
+  const m = games[room.game], ids = active(room);
+  const wait = room.g ? m.waiting(room.g, ids) : null;
+  return {
+    code: room.code, game: room.game, opts: room.opts, notice: room.notice, step: stepOf(room), playing: !!room.g,
+    me: { id: me.id, host: room.host === me.id, seated: ids.includes(me.id) },
+    hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS,
+    timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
+    players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id) })),
+    view: room.g ? m.view(room.g, me.id, ids, nameIn(room)) : null,
+  };
+}

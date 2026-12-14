@@ -1,0 +1,5 @@
+node_modules/
+data/
+.share.mk
+CLAUDE.local.md
+.claude/settings.local.json

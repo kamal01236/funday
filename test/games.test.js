@@ -1,0 +1,364 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as R from '../rooms.js';
+import { draw } from '../games/gifts.js';
+import { plan } from '../games/story.js';
+
+function setup(game, n, opts = {}) {
+  const { room, player } = R.createRoom('P0', game);
+  const ps = [player];
+  for (let i = 1; i < n; i++) ps.push(R.join(room, 'P' + i));
+  const host = (type, d = {}) => R.perform(room, player, { type, step: R.viewFor(room, player).step, ...d });
+  const act = (p, data) => R.perform(room, p, { type: 'act', step: R.viewFor(room, p).step, data });
+  const see = (p) => JSON.parse(JSON.stringify(R.viewFor(room, p)));
+  for (const [key, value] of Object.entries(opts)) host('option', { key, value });
+  host('start');
+  return { room, ps, host, act, see };
+}
+const noLeak = (v, ...secrets) => secrets.forEach((s) => assert.ok(!JSON.stringify(v).includes(s), `leaked ${s}`));
+
+test('story: only the last line shows and authors stay hidden until the end', () => {
+  const { room, ps, host, act, see } = setup('story', 4, { turns: '4' });
+  for (let t = 0; t < 4; t++) {
+    for (const [i, p] of ps.entries()) {
+      const v = see(p).view;
+      assert.equal(v.turn, t + 1);
+      if (t) { assert.match(v.prev, new RegExp(`^line${t - 1}`)); assert.notEqual(v.prev, `line${t - 1}by${i}`); assert.ok(v.twist); }
+      if (t > 1) noLeak(v, `line${t - 2}`);
+      act(p, { text: `line${t}by${i}` });
+    }
+  }
+  assert.equal(see(ps[0]).view.phase, 'read');
+  for (const s of room.g.sheets) assert.equal(new Set(s.lines.map((l) => l.by)).size, 4);
+  assert.equal(see(ps[1]).view.lines.length, 1); // just the opener at first
+  host('next');
+  assert.equal(see(ps[1]).view.lines.length, 2);
+  ps.forEach((p) => noLeak(see(p).view, ...ps.map((x) => x.id), ...ps.map((x) => `"${x.name}"`)));
+  for (let i = 0; i < 4 * 5 - 1; i++) host('next'); // one line at a time, 4 stories
+  for (const p of ps) {
+    const v = see(p).view, own = v.stories.find((s) => s.yours).i, other = (own + 1) % 4;
+    const mine = v.stories.flatMap((s) => s.lines.filter((l) => !l.ok).map((l) => [s.i, l.k]))[0];
+    const good = v.stories.flatMap((s) => s.lines.filter((l) => l.ok).map((l) => [s.i, l.k]))[0];
+    assert.equal(v.stories.flatMap((s) => s.lines).filter((l) => !l.ok).length, 4); // only my own lines are greyed out
+    noLeak(v, ...ps.map((x) => x.id), ...ps.map((x) => `"${x.name}"`));
+    assert.throws(() => act(p, { story: own, line: good }));
+    assert.throws(() => act(p, { story: other }));
+    assert.throws(() => act(p, { story: other, line: mine }));
+    act(p, { story: other, line: good });
+  }
+  const end = see(ps[0]).view;
+  assert.equal(end.phase, 'end');
+  assert.equal(end.board.reduce((s, x) => s + x.score, 0), 4 * 4 + 4 * 2); // 4 story votes × 4 writers, 4 line votes × 2
+  assert.ok(end.best.length >= 1);
+});
+
+test('gifts: anonymous from start to finish', () => {
+  const { room, ps, host, act, see } = setup('gifts', 5, { budget: '₹700' });
+  ps.forEach((p, i) => act(p, { ideas: [`gift${i}a`, `gift${i}b`] }));
+  let v = see(ps[0]);
+  assert.equal(v.view.phase, 'vote');
+  assert.equal(v.view.gifts.length, 10);
+  assert.ok(v.view.gifts.every((g) => Object.keys(g).join() === 'id,label'));
+  assert.throws(() => act(ps[0], { gifts: [1, 2, 3, 4] }));
+  ps.forEach((p) => act(p, { gifts: [3, 4] }));
+  v = see(ps[0]);
+  assert.equal(v.view.phase, 'pick');
+  assert.equal(v.view.gifts.length, 5);
+  assert.deepEqual(new Set(v.view.gifts.slice(0, 2).map((g) => g.id)), new Set([3, 4]));
+  const ids = v.view.gifts.map((g) => g.id);
+  ps.forEach((p, i) => act(p, { want: [ids[i]], give: [ids[(i + 1) % 5]] }));
+  v = see(ps[0]);
+  assert.equal(v.view.phase, 'agree');
+  assert.equal(v.view.to, undefined);
+  ps.slice(0, 4).forEach((p) => act(p, { ok: true }));
+  act(ps[4], { ok: false });
+  v = see(ps[0]);
+  assert.equal(v.view.done, false);
+  assert.equal(v.view.redraws, 1);
+  ps.forEach((p) => act(p, { ok: true }));
+  const got = new Set();
+  ps.forEach((p, i) => {
+    const s = see(p).view;
+    assert.equal(s.phase, 'done');
+    assert.notEqual(s.to, 'P' + i);
+    assert.ok(s.gift);
+    got.add(s.to);
+    ps.forEach((_, j) => { if ('P' + j !== s.to) noLeak(s, `"P${j}"`); });
+  });
+  assert.equal(got.size, 5);
+  R.perform(room, ps[4], { type: 'leave' }); // leaving must not wreck a finished draw
+  assert.equal(see(ps[0]).view.phase, 'done');
+  host('next');
+  assert.equal(see(ps[1]).view.pairs.length, 5);
+});
+
+test('gifts: too few ideas repeat, and a leaver is never drawn', () => {
+  const { ps, host, act, see } = setup('gifts', 5);
+  act(ps[0], { ideas: ['mug'] });
+  act(ps[1], { ideas: ['Mug'] });
+  host('next');
+  assert.equal(see(ps[0]).view.gifts.length, 1);
+  host('next');
+  host('kick', { id: ps[4].id });
+  ps.slice(0, 4).forEach((p) => act(p, { want: [1], give: [1] }));
+  assert.equal(see(ps[0]).view.phase, 'agree');
+  host('kick', { id: ps[3].id }); // left while agreeing: redrawn without them
+  ps.slice(0, 3).forEach((p) => act(p, { ok: true }));
+  const to = ps.slice(0, 3).map((p) => { const v = see(p).view; assert.equal(v.phase, 'done'); return v.to; });
+  assert.deepEqual([...to].sort(), ['P0', 'P1', 'P2']);
+});
+
+test('gifts: nobody draws themselves at any size, and compatible picks are honoured', () => {
+  for (let n = 2; n <= 30; n++) {
+    const ids = Array.from({ length: n }, (_, i) => 'p' + i);
+    const m = draw(ids, ids.map((_, i) => i + 1), {});
+    assert.equal(new Set(Object.values(m).map((x) => x.to)).size, n);
+    assert.equal(new Set(Object.values(m).map((x) => x.gift)).size, n);
+    for (const id of ids) assert.notEqual(m[id].to, id);
+  }
+  // Not always one ring: with 4 players, swapped pairs must turn up, or a giftee is never your Santa.
+  const ids4 = ['a', 'b', 'c', 'd'];
+  let swaps = 0;
+  for (let r = 0; r < 200; r++) { const m = draw(ids4, [1, 2, 3, 4], {}); if (m[m.a.to].to === 'a') swaps++; }
+  assert.ok(swaps > 20 && swaps < 120, `swapped pairs ${swaps}/200`);
+  const m = draw(['a', 'b', 'c'], [1, 2, 3], { a: { want: [1], give: [2] }, b: { want: [2], give: [3] }, c: { want: [3], give: [1] } });
+  assert.deepEqual({ ...m }, { a: { to: 'b', gift: 2 }, b: { to: 'c', gift: 3 }, c: { to: 'a', gift: 1 } });
+});
+
+for (const mode of ['lie', 'truth', 'mix']) {
+  test(`truth or lie (${mode}): right mix, answer hidden, scoring`, () => {
+    const { room, ps, host, act, see } = setup('truth', 3, { mode });
+    assert.throws(() => act(ps[0], { truths: ['a'], lies: ['b', 'c'] }));
+    ps.forEach((p) => act(p, { truths: ['T1', 'T2', 'T3'], lies: ['L1', 'L2'] }));
+    for (let t = 0; t < 3; t++) {
+      const { by, odd } = room.g.cur, seat = ps.find((p) => p.id === by), others = ps.filter((p) => p.id !== by);
+      const v = see(others[0]).view;
+      assert.equal(v.odd, undefined);
+      assert.equal(v.items.filter((x) => x[0] === 'L').length, v.find === 'lie' ? 1 : 2);
+      if (mode !== 'mix') assert.equal(v.find, mode);
+      assert.equal(v.items[odd][0], v.find === 'lie' ? 'L' : 'T');
+      assert.throws(() => act(seat, { i: 0 }));
+      act(others[0], { i: odd });
+      assert.equal(see(others[1]).view.guessers, undefined); // nobody sees other guesses while guessing
+      assert.throws(() => act(others[0], { i: odd }));
+      act(others[1], { i: (odd + 1) % 3 });
+      const tl = see(seat).view;
+      assert.equal(tl.phase, 'tally');
+      assert.equal(tl.odd, undefined);
+      assert.equal(tl.board, undefined);
+      assert.equal(see(others[0]).view.odd, undefined); // nor does a guesser
+      host('next');
+      const r = see(seat).view;
+      assert.equal(r.phase, 'reveal');
+      assert.equal(r.odd, odd);
+      host('next');
+    }
+    const end = see(ps[0]).view;
+    assert.equal(end.board.reduce((s, x) => s + x.score, 0), 9);
+    assert.ok(end.detector.count >= 1 && end.detector.names.length >= 1);
+    assert.equal(end.poker.count, 1);
+  });
+}
+
+test('excuses: own situation first, anonymous vote, no self-votes, points', () => {
+  const { ps, host, act, see } = setup('excuses', 3, { rounds: '2', cards: 'off', custom: 'Own one\n\n' });
+  assert.equal(see(ps[0]).view.situation, 'Own one');
+  for (let r = 0; r < 2; r++) {
+    ps.forEach((p, i) => act(p, { text: 'excuse' + i }));
+    ps.forEach((p) => {
+      const v = see(p).view;
+      assert.equal(v.phase, 'vote');
+      noLeak(v, 'P0', 'P1', 'P2');
+      const own = v.excuses.find((e) => e.yours).i, o = (own + 1) % 3;
+      assert.throws(() => act(p, { votes: [own, o, o] }));
+      act(p, { votes: [o, o, o] });
+    });
+    const res = see(ps[0]).view;
+    assert.equal(res.phase, 'result');
+    assert.equal(res.awards.length, 1);
+    assert.equal(res.board, null);
+    host('next');
+    host('next');
+    assert.ok(see(ps[0]).view.board);
+    host('next');
+  }
+  const v = see(ps[0]).view;
+  assert.equal(v.phase, 'end');
+  assert.deepEqual(v.board.map((x) => x.score), [6, 6, 6]);
+});
+
+test('rooms: host-only actions, stale clicks, late joiners, names, tokens', () => {
+  const { room, ps, host, act, see } = setup('excuses', 3, { cards: 'off' });
+  assert.throws(() => R.perform(room, ps[1], { type: 'next' }));
+  assert.throws(() => R.perform(room, ps[1], { type: 'toString' }));
+  assert.throws(() => R.createRoom('x', 'constructor'));
+  assert.throws(() => R.join(room, 'p1'));
+  const late = R.join(room, 'Late');
+  assert.equal(see(late).me.seated, false);
+  assert.throws(() => act(late, { text: 'x' }));
+  act(ps[0], { text: 'a' });
+  act(ps[1], { text: 'b' });
+  const step = see(ps[0]).step;
+  host('next', { step });
+  host('next', { step }); // double click
+  assert.equal(see(ps[0]).view.phase, 'vote');
+  for (const p of ps) noLeak(see(p), ...ps.map((x) => x.token));
+  host('lobby');
+  host('start');
+  assert.equal(see(late).me.seated, true);
+});
+
+test('rooms: people leaving ends the game, then closes the room', () => {
+  const { room, ps, see } = setup('story', 3);
+  R.perform(room, ps[0], { type: 'leave' });
+  assert.equal(see(ps[1]).me.host, true);
+  R.perform(room, ps[2], { type: 'leave' });
+  assert.equal(see(ps[1]).playing, false);
+  R.perform(room, ps[1], { type: 'leave' });
+  assert.equal(R.getRoom(room.code), undefined);
+});
+
+test('truth or lie: being sure pays 3 when right and costs 1 when wrong', () => {
+  const { room, ps, host, act, see } = setup('truth', 3);
+  ps.forEach((p) => act(p, { truths: ['T1', 'T2'], lies: ['L1', 'L2'] }));
+  const { by, odd } = room.g.cur, [a, b] = ps.filter((p) => p.id !== by);
+  act(a, { i: odd, sure: true });
+  act(b, { i: (odd + 1) % 3, sure: true });
+  assert.deepEqual(see(a).view.guessers.flat().map((g) => g.sure), [true, true]);
+  host('next');
+  const score = Object.fromEntries(see(a).view.board.map((x) => [x.id, x.score]));
+  assert.deepEqual([score[a.id], score[b.id], score[by]], [3, -1, 1]);
+});
+
+test('gifts: notes, chat and the redraw limit stay between the right people', () => {
+  const { room, ps, host, act, see } = setup('gifts', 4);
+  ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
+  ps.forEach((p) => act(p, { gifts: [1] }));
+  const ids = see(ps[0]).view.gifts.map((g) => g.id);
+  ps.forEach((p, i) => act(p, { want: [ids[0]], give: ids, note: `size ${i}` }));
+  const notes = ps.map((_, i) => `size ${i}`);
+  ps.forEach((p) => noLeak(see(p), ...notes)); // notes stay hidden while agreeing
+  for (let r = 0; r < 3; r++) ps.forEach((p, i) => act(p, { ok: i !== r }));
+  assert.equal(see(ps[0]).view.redraws, 3);
+  assert.equal(see(ps[0]).view.canRedraw, false);
+  assert.throws(() => act(ps[3], { ok: false }));
+  ps.forEach((p) => act(p, { ok: true }));
+  const giver = ps[0], to = ps.find((p) => p.name === see(giver).view.to);
+  assert.equal(see(giver).view.note, `size ${ps.indexOf(to)}`);
+  act(giver, { to: 'giftee', say: 'secret hello' });
+  act(to, { to: 'santa', say: 'thanks!' });
+  assert.deepEqual(see(giver).view.toThem.map((m) => m.me), [true, false]);
+  assert.deepEqual(see(to).view.fromSanta.map((m) => [m.me, m.text]), [[false, 'secret hello'], [true, 'thanks!']]);
+  noLeak({ ...see(to).view, to: null }, giver.name, giver.id); // their own giftee may be the giver, by chance
+  for (const p of ps.filter((x) => x !== giver && x !== to)) noLeak(see(p).view.fromSanta, 'secret hello', 'thanks!');
+  for (const p of ps.filter((x) => x !== giver && x !== to)) noLeak(see(p).view.toThem, 'secret hello', 'thanks!');
+  for (const p of ps.filter((x) => x !== giver)) noLeak(see(p), `size ${ps.indexOf(to)}"`);
+  assert.throws(() => act(giver, { to: 'santa', say: '' }));
+  assert.throws(() => act(giver, { to: 'nobody', say: 'x' }));
+  host('next');
+  ps.forEach((p) => noLeak(see(p), 'secret hello', 'thanks!', ...notes));
+  assert.equal(room.g.phase, 'end');
+});
+
+test('excuses: wild cards are enforced and award names can be changed', () => {
+  const { room, ps, act, see } = setup('excuses', 3, { rounds: '1', awards: 'Best lie, , Worst idea' });
+  room.g.cards = [{ text: 'Use 6 words at most.', words: 6 }];
+  assert.equal(see(ps[0]).view.card, 'Use 6 words at most.');
+  assert.throws(() => act(ps[0], { text: 'one two three four five six seven' }), /6 words at most/);
+  act(ps[0], { text: 'one two three' });
+  room.g.cards = [{ text: 'Start with “Technically…”', starts: 'technically' }];
+  assert.throws(() => act(ps[1], { text: 'Well, the dog' }));
+  act(ps[1], { text: '“Technically, the dog did it.”' });
+  act(ps[2], { text: 'technically fine' });
+  assert.deepEqual(room.g.awards, ['Best lie', 'Most creative', 'Worst idea']);
+});
+
+test('timer: moves on when time runs out, and only in timed phases', () => {
+  const { room, ps, act, see } = setup('excuses', 3, { timer: '60', cards: 'off' });
+  assert.ok(see(ps[0]).timeLeft > 59_000);
+  act(ps[0], { text: 'a' });
+  act(ps[1], { text: 'b' });
+  assert.equal(R.tick(Date.now() + 59_000).length, 0);
+  assert.equal(R.tick(Date.now() + 61_000).length, 1);
+  assert.equal(see(ps[0]).view.phase, 'vote');
+  assert.ok(see(ps[0]).timeLeft > 59_000); // a fresh clock for the vote
+  ps.forEach((p) => { const v = see(p).view, o = v.excuses.find((e) => !e.yours).i; act(p, { votes: [o, o, o] }); });
+  assert.equal(see(ps[0]).view.phase, 'result');
+  assert.equal(see(ps[0]).timeLeft, null);
+  assert.equal(room.deadline, null);
+});
+
+test('timer: a timeout that can’t move on leaves it to the host', () => {
+  const { room, ps, see } = setup('excuses', 3, { timer: '60' });
+  assert.equal(R.tick(Date.now() + 61_000).length, 1);
+  assert.equal(see(ps[0]).view.phase, 'write');
+  assert.match(room.notice, /host decides/);
+  assert.equal(room.deadline, null);
+});
+
+test('reactions: only known emoji, and not too fast', () => {
+  const { room, ps } = setup('story', 3);
+  assert.throws(() => R.react(room, ps[0], '<b>'));
+  assert.deepEqual(R.react(room, ps[0], '🔥'), { emoji: '🔥', name: 'P0' });
+  assert.equal(R.react(room, ps[0], '🔥'), null);
+});
+
+test('gifts: nobody can tell who asked for a new draw', () => {
+  const { ps, act, see } = setup('gifts', 4);
+  ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
+  ps.forEach((p) => act(p, { gifts: [1] }));
+  const ids = see(ps[0]).view.gifts.map((g) => g.id);
+  ps.forEach((p) => act(p, { want: [ids[0]], give: ids }));
+  const others = (p) => ps.filter((x) => x !== p).map((x) => see(x));
+  act(ps[1], { ok: true });
+  // What everyone else would see if P2 said yes: the same, with P2 marked as done.
+  const asIfYes = others(ps[2]).map((v) => ({ ...v, players: v.players.map((x) => x.id === ps[2].id ? { ...x, todo: false } : x) }));
+  act(ps[2], { ok: false });
+  assert.deepEqual(others(ps[2]), asIfYes); // a no looks exactly like a yes to everyone else
+  assert.equal(see(ps[2]).view.saidNo, true);
+  assert.throws(() => act(ps[2], { ok: true }), /already answered/);
+  act(ps[0], { ok: true });
+  assert.equal(see(ps[0]).view.redraws, 0); // still waiting for P3
+  act(ps[3], { ok: true });
+  const v = see(ps[0]);
+  assert.equal(v.view.redraws, 1);
+  assert.ok(v.players.every((p) => p.todo));
+});
+
+test('story: each turn is a fresh random sheet, never one you wrote on', () => {
+  for (let n = 3; n <= 12; n++) {
+    const rows = plan(n, Math.min(6, n));
+    assert.deepEqual(rows[0], [...Array(n).keys()]);
+    for (const row of rows) assert.equal(new Set(row).size, n);
+    for (let seat = 0; seat < n; seat++) assert.equal(new Set(rows.map((r) => r[seat])).size, rows.length);
+  }
+  // Not a fixed rotation: the gap between your sheet and the next writer's changes.
+  const shapes = new Set();
+  for (let r = 0; r < 30; r++) { const rows = plan(6, 4); shapes.add(rows.slice(1).map((row) => (row[0] - row[1] + 6) % 6).join()); }
+  assert.ok(shapes.size > 3);
+});
+
+test('gifts: the host can switch the Santa chat off and on', () => {
+  const { room, ps, host, act, see } = setup('gifts', 4, { chat: 'off' });
+  ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
+  ps.forEach((p) => act(p, { gifts: [1] }));
+  const ids = see(ps[0]).view.gifts.map((g) => g.id);
+  ps.forEach((p) => act(p, { want: [ids[0]], give: ids }));
+  ps.forEach((p) => act(p, { ok: true }));
+  const giver = ps[1], to = ps.find((p) => p.name === see(giver).view.to);
+  assert.equal(see(giver).view.chatOn, false);
+  assert.equal(see(giver).view.toThem, undefined);
+  assert.throws(() => act(giver, { to: 'giftee', say: 'hi' }), /turned the chat off/);
+  assert.throws(() => R.perform(room, giver, { type: 'flip', key: 'chat' }), /Only the host/);
+  host('flip', { key: 'chat' });
+  act(giver, { to: 'giftee', say: 'hello there' });
+  assert.equal(see(to).view.fromSanta.at(-1).text, 'hello there');
+  host('flip', { key: 'chat' });
+  noLeak(see(to).view, 'hello there'); // hidden while off
+  assert.throws(() => act(to, { to: 'santa', say: 'x' }));
+  host('flip', { key: 'chat' });
+  assert.equal(see(to).view.fromSanta.length, 1); // kept, and back again
+  assert.throws(() => host('flip', { key: 'budget' }), /Unknown setting/);
+  host('next');
+  assert.throws(() => host('flip', { key: 'chat' }), /can’t be changed now/);
+});
