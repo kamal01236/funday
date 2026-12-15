@@ -15,7 +15,7 @@ Last updated 14 December 2026 (hosting online).
 - Make commands for running in WSL
 - Every game: emoji reactions, optional turn timer (Story, Truth, Excuses), progress bar, confetti
 - Story Gone Wrong: line-by-line reveal, best-line vote, scores
-- Secret Gift Swap: wishlist notes, anonymous Santa chat, at most 3 redraws
+- Secret Gift Swap: wishlist notes, anonymous Santa chat, host-controlled redraws (new pairs, chat cleared)
 - Truth or Lie: "I'm sure" bets, a vote tally before the answer, Lie detector and Best poker face awards
 - Excuse Awards: wild cards, award-by-award reveal, renameable awards
 - Secret Gift Swap: the host can turn the Santa chat on or off

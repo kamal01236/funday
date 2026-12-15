@@ -11,7 +11,7 @@ Run both before calling a change done. Look at the e2e screenshots for any scree
 | Area | Tests |
 |---|---|
 | Story Gone Wrong | Only the last line shows; nobody writes twice on a story; line-by-line reveal; no voting for your own story or line; scores |
-| Secret Gift Swap | Anonymous ideas and votes; final list sorted by votes; redraws; nobody sees another's pair; nobody draws themselves (2–30 players); picks are fitted where possible; someone leaving before or after the draw; notes and chat reach only the right person; the redraw limit; a "no" looks exactly like a "yes" to everyone else; draws aren't always one ring; the host's chat switch |
+| Secret Gift Swap | Anonymous ideas and votes; final list sorted by votes; redraws; nobody sees another's pair; nobody draws themselves (2–30 players); picks are fitted where possible; someone leaving before or after the draw; notes and chat reach only the right person; only the host redraws, new pairs and a cleared chat after a redraw, the no-count shown only to the host; a "no" looks exactly like a "yes" to everyone else; draws aren't always one ring; the host's chat switch |
 | Truth or Lie | Right mix of statements for each mode; answer hidden while guessing and at the tally; no changing a guess; sure-bet scoring; awards |
 | Excuse Awards | The host's situations come first; anonymous ballot; no voting for yourself; points; award-by-award reveal; wild cards enforced; renamed awards |
 | Timer and reactions | A timeout moves on; a fresh clock for each timed step; none in untimed steps; a timeout that can't move on leaves it to the host; only known emoji, rate limited |

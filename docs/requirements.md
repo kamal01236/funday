@@ -39,7 +39,7 @@ Asked for by name only, so all rules are decided.
 | G4 | The final list is the top gifts, one per player; with too few ideas the draw waits for more (see G20) | Decided |
 | G5 | Each player privately picks what they want (up to 3) and what they can give | Asked for |
 | G6 | Gifts and people are matched at random, fitting picks where possible; nobody draws themselves | Asked for (picks), decided (matching) |
-| G7 | Everyone must agree before names are shown; a "no" redraws once everyone has answered, without saying who | Asked for |
+| G7 | Everyone must agree before names are shown; once everyone has answered, the host sees how many said no, never who, and only the host can redraw | Asked for |
 | G8 | The host can lock the draw without people who haven't answered | Decided |
 | G9 | Each giver then sees only their own recipient, like online Secret Santa | Asked for |
 | G10 | The host can reveal all pairs after swap day; only the host sees them, other players see only their own pair (15 December) | Asked for |
@@ -53,7 +53,7 @@ Asked for by name only, so all rules are decided.
 | G20 | Every member receives a different gift (15 December); this replaces "popular ones repeat" in G4 | Asked for |
 | G21 | Voting is required; each person may vote for up to as many gifts as there are players (the final list's size), replacing the host's fixed vote count from G18 (15 December) | Asked for |
 | G22 | Before voting, the host (organizer) checks the suggestions privately and can add, edit or remove them; only the finalized list is shown to everyone to vote on (15 December) | Asked for |
-| G13 | At most 3 redraws, then the host decides | Decided |
+| G13 | Only the host redraws, with no limit, also after the lock. A redraw changes everyone's recipient where possible and clears the Santa chat | Asked for |
 | G14 | The draw doesn't give away your Secret Santa (with 4 or more players; with 3 you can always work it out, and the game says so) | Decided |
 
 **Open question:** the gift is shown at the agree step and names only afterwards, so a redraw never exposes a name. The brief could also mean names are shown first and then agreed.

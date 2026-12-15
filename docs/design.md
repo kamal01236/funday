@@ -25,7 +25,7 @@ browser ── POST /do ──► server.js ─► rooms.js ─► games/<id>.js
 | Game | Phases (**bold**: the host moves it on) |
 |---|---|
 | story | write × turns, **read** × lines × stories, vote, end |
-| gifts | ideas, vote, pick, agree (a "no" redraws once all have answered), **done**, end |
+| gifts | ideas, vote, pick, agree (the host sees how many said no and decides whether to redraw), **done**, end |
 | truth | fill, then (guess, **tally**, **reveal**) × players, end |
 | excuses | (write, vote, **result** × 3 awards) × rounds, end |
 

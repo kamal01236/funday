@@ -11,7 +11,7 @@ export const meta = {
     'Everyone must vote. You can vote for as many suggestions as there are people in the swap, which is also how many gifts make the final list, so you can back every gift you’d rank highly. Everyone sees the vote counts live, with the most popular gifts at the top, but never who voted for what. You can change your votes at any time until the draw, and so can anyone who joins late.',
     'When the draw happens, the top gifts at that moment make the final list, one per player. Everyone gets a different gift, so the draw waits until there are at least as many ideas as players. You can keep suggesting gifts while you pick, up to 5 each in all.',
     'Meanwhile, from the gifts, privately pick up to 3 gifts you’d like to get, and up to 3 you could give. You can add a note for whoever gives to you, like a size or “no chocolate”.',
-    'The game matches everyone, fitting as many picks as it can. You see only the gift you’d be giving. Once everyone has answered, if anyone said no, it draws again without saying who. After 3 redraws, only the host can lock it.',
+    'The game matches everyone, fitting as many picks as it can. You see only the gift you’d be giving. Once everyone has answered, the host sees how many said no, never who, and decides whether to draw again or lock it. Only the host can draw again, as often as needed and even after the lock. A new draw gives everyone a different person where possible, deletes all Santa chat messages, and everyone agrees again.',
     'Once everyone agrees, the draw locks and you see the name of the person you’re giving to. Only you can see it. Nobody draws themselves.',
     'If the host has the Santa chat on, you can send anonymous messages to the person you’re giving to until the reveal, and they can reply to their Secret Santa. The host can turn it on or off at any time. With only 3 players, you can work out who your Santa is.',
     'Latecomers can join until the reveal. Before the draw locks they’re added to it. After it locks they pick their gifts and are slotted in: they give a gift nobody else is giving yet, and one or two givers who haven’t started chatting are given new recipients (their gift stays the same) and are told so. If every giver has already chatted, the newcomer waits and isn’t in this swap.',
@@ -25,7 +25,7 @@ export const meta = {
     { key: 'chat', label: 'Anonymous Santa chat', values: [['on', 'On: givers and receivers can message'], ['off', 'Off']], def: 'on' },
   ],
 };
-const IDEAS = 5, MAX = 3, REDRAWS = 3, CHAT = 30;
+const IDEAS = 5, MAX = 3, CHAT = 30;
 
 export function start(ids, opts) {
   return {
@@ -44,10 +44,11 @@ const idList = (v, valid) => {
  * in a ring the person you give to is never your Santa, which narrows down who is. Pairs that
  * swap with each other are allowed, so your giftee is as likely to be your Santa as anyone.
  */
-export function draw(ids, pool, picks) {
+export function draw(ids, pool, picks, prev = {}) {
+  // A redraw must change who gives to whom: keeping an old pair costs more than any gift fit gains.
   const score = (to, gifts) => ids.reduce((sum, giver, i) => {
     const w = picks[to[i]]?.want.indexOf(gifts[i]) ?? -1;
-    return sum + (picks[giver]?.give.includes(gifts[i]) ? 5 : 0) + (w >= 0 ? 5 - w : 0);
+    return sum + (picks[giver]?.give.includes(gifts[i]) ? 5 : 0) + (w >= 0 ? 5 - w : 0) - (prev[giver]?.to === to[i] ? 1000 : 0);
   }, 0);
   const selfFree = (to) => to.every((x, i) => x !== ids[i]);
   let best = null;
@@ -126,8 +127,11 @@ function splice(g, id) {
 }
 function redraw(g, ids) {
   ids = ready(g, ids);
-  // The list was sized when voting closed; refit it to whoever is still here.
-  g.match = draw(ids, g.pool.slice(0, ids.length), g.picks);
+  // The list was sized when voting closed; refit it to whoever is still here (waiting-list people included).
+  for (const id of ids) if (g.pool.length < ids.length && ranked(g).some((x) => !g.pool.includes(x.id))) extend(g, id);
+  if (g.pool.length < ids.length) fail('Everyone gets a different gift, and every idea is taken. Suggest a new gift first.');
+  g.match = draw(ids, g.pool.slice(0, ids.length), g.picks, g.match);
+  g.chat = {}; g.moved = {}; g.waitlist = {}; // new pairs: old messages would point at the wrong people
   g.drawnFor = [...ids];
   g.agreed = {}; // id -> true (yes) or false (asked for a new draw)
 }
@@ -171,13 +175,11 @@ export function act(g, id, d, ids) {
       if (g.phase === 'agree') { extend(g, id); redraw(g, ids); } else if (!splice(g, id)) (g.waitlist ||= {})[id] = true;
     }
   } else if (g.phase === 'agree') {
-    // Answers are only acted on once everyone has answered, so the waiting list shows who has
-    // answered and never who said no.
+    // Only the host redraws. The host sees how many said no once everyone has answered, so the
+    // waiting list shows who has answered and never who said no.
     if (typeof d.ok !== 'boolean') fail('Voting is closed: the gifts are drawn.');
     if (id in g.agreed) fail('You’ve already answered.');
-    if (d.ok !== true && g.redraws >= REDRAWS) fail('That’s the last draw. The host decides now.');
     g.agreed[id] = d.ok === true;
-    if (ready(g, ids).every((i) => i in g.agreed) && ids.some((i) => !g.agreed[i])) { g.redraws++; g.n++; redraw(g, ids); }
   } else if (g.phase === 'done') {
     if (g.waitlist?.[id]) fail('You’re not in the draw yet.');
     if (!chatOn(g)) fail('The host has turned the chat off.');
@@ -196,9 +198,19 @@ export function flip(g, key) {
   if (key !== 'chat') fail('Unknown setting.');
   g.chatOn = !chatOn(g);
 }
+/** Host only: draw everyone again with new recipients. After the lock this clears the chat and asks everyone again. */
+export function again(g, ids) {
+  if (!['agree', 'done'].includes(g.phase)) fail('There’s no draw to redo.');
+  redraw(g, ids);
+  g.phase = 'agree'; g.redraws = (g.redraws || 0) + 1; g.n++;
+}
 const santaOf = (g, id) => Object.keys(g.match).find((k) => g.match[k].to === id);
 export function waiting(g, ids) {
-  if (g.phase === 'agree') return ids.filter((i) => !(i in g.agreed));
+  if (g.phase === 'agree') {
+    const todo = ready(g, ids).filter((i) => !(i in g.agreed));
+    // Everyone answered but someone said no: the host decides whether to redraw or lock.
+    return todo.length || Object.values(g.agreed).every(Boolean) ? todo : null;
+  }
   if (g.phase === 'done' || g.phase === 'review') return null; // review waits for the host
   // Too few ideas for everyone to get a different one: the draw waits for more, so nobody counts as done.
   if (g.phase === 'pick' && g.ideas.length < ids.length) return ids;
@@ -254,7 +266,12 @@ export function view(g, id, ids, name, isHost = false) {
     Object.assign(v, { ideasLeft: IDEAS - (g.count?.[id] || 0), need: Math.max(0, ids.length - g.ideas.length), done: !!g.picks[id], mine: g.votes[id] || [], maxVotes: ids.length, voted: !!g.votes[id], gifts: ranked(g), listSize: ids.length });
     if (g.picks[id]) Object.assign(v, { want: g.picks[id].want, give: g.picks[id].give });
   }
-  if (g.phase === 'agree') { v.done = id in g.agreed; v.saidNo = g.agreed[id] === false; v.gift = m ? label(m.gift) : ''; v.redraws = g.redraws; v.canRedraw = g.redraws < REDRAWS; }
+  if (g.phase === 'agree') { v.done = id in g.agreed; v.saidNo = g.agreed[id] === false; v.gift = m ? label(m.gift) : ''; v.redraws = g.redraws;
+    const all = ready(g, ids).every((i) => i in g.agreed);
+    if (isHost && all) v.noes = Object.values(g.agreed).filter((x) => !x).length; // a count, and only once all have answered
+    if (isHost) v.nextLabel = 'Lock the draw';
+  }
+  if (isHost && ['agree', 'done'].includes(g.phase)) v.canRedraw = true;
   if (g.phase === 'done') {
     const s = santaOf(g, id), mine = (giver) => (g.chat[giver] || []).map((x) => ({ me: x.santa === (giver === id), text: x.text }));
     if (m) Object.assign(v, { gift: label(m.gift), to: name(m.to), note: g.picks[m.to]?.note || '' });

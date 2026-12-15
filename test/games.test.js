@@ -73,9 +73,16 @@ test('gifts: anonymous from start to finish', () => {
   assert.equal(v.view.to, undefined);
   ps.slice(0, 4).forEach((p) => act(p, { ok: true }));
   act(ps[4], { ok: false });
+  assert.equal(see(ps[0]).view.noes, 1); // the host sees a count once all have answered
+  assert.equal(see(ps[1]).view.noes, undefined);
+  assert.equal(room.g.phase, 'agree'); // a no waits for the host
+  assert.throws(() => act(ps[1], { ok: false }), /already answered/);
+  const before = { ...room.g.match };
+  host('again');
   v = see(ps[0]);
   assert.equal(v.view.done, false);
   assert.equal(v.view.redraws, 1);
+  assert.ok(Object.keys(before).every((k) => before[k].to !== room.g.match[k].to)); // everyone's Santa changes
   ps.forEach((p) => act(p, { ok: true }));
   const got = new Set();
   ps.forEach((p, i) => {
@@ -241,7 +248,7 @@ test('truth or lie: being sure pays 3 when right and costs 1 when wrong', () => 
   assert.deepEqual([score[a.id], score[b.id], score[by]], [3, -1, 1]);
 });
 
-test('gifts: notes, chat and the redraw limit stay between the right people', () => {
+test('gifts: notes, chat and host redraws stay between the right people', () => {
   const { room, ps, host, act, see } = setup('gifts', 4);
   ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
   host('next'); // the host checks the list, then voting opens
@@ -250,10 +257,11 @@ test('gifts: notes, chat and the redraw limit stay between the right people', ()
   ps.forEach((p, i) => act(p, { want: [ids[0]], give: ids.slice(0, 3), note: `size ${i}` }));
   const notes = ps.map((_, i) => `size ${i}`);
   ps.forEach((p) => noLeak(see(p), ...notes)); // notes stay hidden while agreeing
-  for (let r = 0; r < 3; r++) ps.forEach((p, i) => act(p, { ok: i !== r }));
-  assert.equal(see(ps[0]).view.redraws, 3);
-  assert.equal(see(ps[0]).view.canRedraw, false);
-  assert.throws(() => act(ps[3], { ok: false }));
+  for (let r = 0; r < 4; r++) { ps.forEach((p, i) => act(p, { ok: i !== r })); host('again'); }
+  assert.equal(see(ps[0]).view.redraws, 4); // no limit for the host
+  assert.equal(see(ps[0]).view.canRedraw, true);
+  assert.equal(see(ps[1]).view.canRedraw, undefined);
+  assert.throws(() => R.perform(room, ps[1], { type: 'again', step: see(ps[1]).step }));
   ps.forEach((p) => act(p, { ok: true }));
   const giver = ps[0], to = ps.find((p) => p.name === see(giver).view.to);
   assert.equal(see(giver).view.note, `size ${ps.indexOf(to)}`);
@@ -267,6 +275,12 @@ test('gifts: notes, chat and the redraw limit stay between the right people', ()
   for (const p of ps.filter((x) => x !== giver)) noLeak(see(p), `size ${ps.indexOf(to)}"`);
   assert.throws(() => act(giver, { to: 'santa', say: '' }));
   assert.throws(() => act(giver, { to: 'nobody', say: 'x' }));
+  host('again'); // a redraw after the lock clears the chat and asks everyone again
+  assert.equal(room.g.phase, 'agree');
+  assert.deepEqual(room.g.chat, {});
+  ps.forEach((p) => act(p, { ok: true }));
+  assert.deepEqual(see(giver).view.toThem, []);
+  ps.forEach((p) => noLeak(see(p), 'secret hello', 'thanks!'));
   host('next');
   ps.forEach((p) => noLeak(see(p), 'secret hello', 'thanks!', ...notes));
   assert.equal(room.g.phase, 'end');
@@ -333,6 +347,9 @@ test('gifts: nobody can tell who asked for a new draw', () => {
   act(ps[0], { ok: true });
   assert.equal(see(ps[0]).view.redraws, 0); // still waiting for P3
   act(ps[3], { ok: true });
+  assert.equal(see(ps[0]).view.noes, 1);
+  assert.ok(others(ps[0]).every((v) => v.view.noes === undefined));
+  host('again');
   const v = see(ps[0]);
   assert.equal(v.view.redraws, 1);
   assert.ok(v.players.every((p) => p.todo));

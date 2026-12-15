@@ -60,7 +60,7 @@ Stories are group work, so a story vote is 1 point to each person who wrote a li
 Choosing gifts and agreeing to a draw shouldn't be rushed, and the swap can last days.
 
 ### D-13 A "no" to the gift draw waits until everyone has answered
-Acting on a "no" straight away gave the redrawer away: everyone who had said yes showed as done, so the redrawer was one of the few still "thinking". Now every answer looks the same to others ("done"), and the redraw happens once the last person answers. The cost: a "no" can't cut the wait short.
+Acting on a "no" straight away gave the redrawer away: everyone who had said yes showed as done, so the redrawer was one of the few still "thinking". Now every answer looks the same to others ("done"). The owner later asked for the host to control redraws: the host sees only the number of noes, and only once everyone has answered, so watching the count can't single anyone out. A redraw after the lock deletes the chat, since the old threads belong to old pairs.
 
 ### D-14 Gift draws aren't one big ring
 In one ring, the person you give to is never your Santa. That narrows down who your Santa is, which matters now that you can message them. The draw is any arrangement where nobody gets themselves, so pairs can give to each other. With 3 players, the only possible draws are rings, so you can always work out your Santa. The rules and the chat say so.

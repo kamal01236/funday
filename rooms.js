@@ -154,6 +154,13 @@ const hostOnly = {
     if (!room.g || !m.curate) fail('That can’t be changed now.');
     m.curate(room.g, d.data && typeof d.data === 'object' ? d.data : {});
   },
+  again(room, d) {
+    const m = games[room.game];
+    if (!room.g || !m.again) fail('That can’t be done now.');
+    if (d.step !== stepOf(room)) fail('The game has moved on.');
+    m.again(room.g, active(room));
+    settle(room);
+  },
   lobby(room) { if (room.g) toLobby(room); },
   kick(room, d) { if (d.id === room.host) fail('You can’t remove yourself.'); remove(room, d.id); },
 };
