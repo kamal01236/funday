@@ -9,7 +9,7 @@
 | `review` | Only the host: sees the suggestions (labels only) and can fix, remove or add them (`curate()`, a host-only action). Everyone else waits and sees nothing | The host presses “Show the list and start voting” (needs at least 1 gift) |
 | `vote` | Everyone votes for up to as many gifts as there are players (the size of the final list), seeing live totals sorted most votes first. Votes can be changed | Everyone has voted |
 | `pick` | Votes stay open (latecomers vote too), and voting is **required**: picks are refused until you've voted, and anyone who hasn't voted counts as not done. Everyone picks, from all ideas, up to 3 they'd like and up to 3 they could give, and may add a note; picks can be changed | Everyone has picked, or the host continues. **The final list is fixed now**: the top *players* gifts by votes at that moment |
-| `agree` | Everyone sees the gift they'd give, then agrees or asks for a new draw. Answers can't be changed | All yes locks it. If anyone said no, the host sees the count of noes (only once all have answered) and either draws again or locks it |
+| `agree` | Everyone sees the gift they'd give, then agrees or asks for a new draw. Answers can't be changed | Once all have answered, the host sees the count of noes and either draws again or locks it. It never locks by itself, so players can't tell whether anyone said no. With few players the count can name who said no |
 | `done` | Each giver sees their gift, recipient and the recipient's note. Givers and receivers can message each other anonymously, if the host has the chat on | The host reveals the pairs to themselves only, after a warning |
 | `end` | Everyone sees every pair | — |
 

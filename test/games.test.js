@@ -83,7 +83,7 @@ test('gifts: anonymous from start to finish', () => {
   assert.equal(v.view.done, false);
   assert.equal(v.view.redraws, 1);
   assert.ok(Object.keys(before).every((k) => before[k].to !== room.g.match[k].to)); // everyone's Santa changes
-  ps.forEach((p) => act(p, { ok: true }));
+  ps.forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   const got = new Set();
   ps.forEach((p, i) => {
     const s = see(p).view;
@@ -121,7 +121,7 @@ test('gifts: everyone gets a different gift; the draw waits for enough ideas; a 
   assert.equal(see(ps[0]).view.phase, 'agree');
   assert.equal(new Set(Object.values(room.g.match).map((m) => m.gift)).size, 4);
   host('kick', { id: ps[3].id }); // left while agreeing: redrawn without them
-  ps.slice(0, 3).forEach((p) => act(p, { ok: true }));
+  ps.slice(0, 3).forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   const to = ps.slice(0, 3).map((p) => { const v = see(p).view; assert.equal(v.phase, 'done'); return v.to; });
   assert.deepEqual([...to].sort(), ['P0', 'P1', 'P2']);
 });
@@ -262,7 +262,7 @@ test('gifts: notes, chat and host redraws stay between the right people', () => 
   assert.equal(see(ps[0]).view.canRedraw, true);
   assert.equal(see(ps[1]).view.canRedraw, undefined);
   assert.throws(() => R.perform(room, ps[1], { type: 'again', step: see(ps[1]).step }));
-  ps.forEach((p) => act(p, { ok: true }));
+  ps.forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   const giver = ps[0], to = ps.find((p) => p.name === see(giver).view.to);
   assert.equal(see(giver).view.note, `size ${ps.indexOf(to)}`);
   act(giver, { to: 'giftee', say: 'secret hello' });
@@ -278,7 +278,7 @@ test('gifts: notes, chat and host redraws stay between the right people', () => 
   host('again'); // a redraw after the lock clears the chat and asks everyone again
   assert.equal(room.g.phase, 'agree');
   assert.deepEqual(room.g.chat, {});
-  ps.forEach((p) => act(p, { ok: true }));
+  ps.forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   assert.deepEqual(see(giver).view.toThem, []);
   ps.forEach((p) => noLeak(see(p), 'secret hello', 'thanks!'));
   host('next');
@@ -375,7 +375,7 @@ test('gifts: the host can switch the Santa chat off and on', () => {
   ps.forEach((p) => act(p, { gifts: [1] }));
   const ids = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p) => act(p, { want: [ids[0]], give: ids.slice(0, 3) }));
-  ps.forEach((p) => act(p, { ok: true }));
+  ps.forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   const giver = ps[1], to = ps.find((p) => p.name === see(giver).view.to);
   assert.equal(see(giver).view.chatOn, false);
   assert.equal(see(giver).view.toThem, undefined);
@@ -409,7 +409,7 @@ test('gifts: latecomers join an unlocked draw, or are slotted into a locked one'
   noLeak(v.view, 'to', 'match');
   act(late1, { want: [pool[0]], give: [pool[0]], note: 'blue' });
   assert.equal(Object.keys(room.g.match).length, 4);
-  [...ps, late1].forEach((p) => act(p, { ok: true }));
+  [...ps, late1].forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   assert.equal(room.g.phase, 'done');
   const before = JSON.parse(JSON.stringify(room.g.match));
   const late2 = R.join(room, 'Late2');
@@ -449,7 +449,7 @@ test('gifts: a latecomer waits if every giver has already chatted', () => {
   ps.forEach((p) => act(p, { gifts: [1] }));
   const pool = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p) => act(p, { want: [pool[0]], give: [pool[0]] }));
-  ps.forEach((p) => act(p, { ok: true }));
+  ps.forEach((p) => act(p, { ok: true })); host('next'); // the host locks it
   ps.forEach((p) => act(p, { to: 'giftee', say: 'hi' }));
   const before = ps.map((p) => JSON.stringify(see(p).view));
   const late = R.join(room, 'Late');

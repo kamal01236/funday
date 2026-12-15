@@ -65,6 +65,7 @@ try{
  await b.wait('#again');await b.click('#again');await b.text('You asked for a new draw');for(const p of [a,c]){await p.wait('#agree');await p.click('#agree')}
  await a.text('asked for a new draw');await a.click('#redraw');await a.text('drawn again');await a.shot('agree');
  for(const p of ps){await p.wait('#agree');await p.click('#agree')}
+ await a.wait('#next');await a.click('#next');
  for(const p of ps)await p.text('secret gifter');await b.shot('done-m');await a.shot('done');
  await a.set('#say-giftee','Hello from your Santa');await a.click('[data-to=giftee] .main');
  const got=[];for(const p of [b,c]){for(let i=0;i<40;i++){if((await p.ev('document.body.innerText')).includes('Hello from your Santa'))break;await sleep(50)}if((await p.ev('document.body.innerText')).includes('Hello from your Santa'))got.push(p)}

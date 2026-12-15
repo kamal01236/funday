@@ -11,7 +11,7 @@ export const meta = {
     'Everyone must vote. You can vote for as many suggestions as there are people in the swap, which is also how many gifts make the final list, so you can back every gift you’d rank highly. Everyone sees the vote counts live, with the most popular gifts at the top, but never who voted for what. You can change your votes at any time until the draw, and so can anyone who joins late.',
     'When the draw happens, the top gifts at that moment make the final list, one per player. Everyone gets a different gift, so the draw waits until there are at least as many ideas as players. You can keep suggesting gifts while you pick, up to 5 each in all.',
     'Meanwhile, from the gifts, privately pick up to 3 gifts you’d like to get, and up to 3 you could give. You can add a note for whoever gives to you, like a size or “no chocolate”.',
-    'The game matches everyone, fitting as many picks as it can. You see only the gift you’d be giving. Once everyone has answered, the host sees how many said no, never who, and decides whether to draw again or lock it. Only the host can draw again, as often as needed and even after the lock. A new draw gives everyone a different person where possible, deletes all Santa chat messages, and everyone agrees again.',
+    'The game matches everyone, fitting as many picks as it can. You see only the gift you’d be giving. Once everyone has answered, the host sees how many said no, never who, and decides whether to draw again or lock it. With few players the count can tell the host who said no. Only the host can draw again, as often as needed and even after the lock. A new draw gives everyone a different person where possible, deletes all Santa chat messages, and everyone agrees again.',
     'Once everyone agrees, the draw locks and you see the name of the person you’re giving to. Only you can see it. Nobody draws themselves.',
     'If the host has the Santa chat on, you can send anonymous messages to the person you’re giving to until the reveal, and they can reply to their Secret Santa. The host can turn it on or off at any time. With only 3 players, you can work out who your Santa is.',
     'Latecomers can join until the reveal. Before the draw locks they’re added to it. After it locks they pick their gifts and are slotted in: they give a gift nobody else is giving yet, and one or two givers who haven’t started chatting are given new recipients (their gift stays the same) and are told so. If every giver has already chatted, the newcomer waits and isn’t in this swap.',
@@ -208,8 +208,9 @@ const santaOf = (g, id) => Object.keys(g.match).find((k) => g.match[k].to === id
 export function waiting(g, ids) {
   if (g.phase === 'agree') {
     const todo = ready(g, ids).filter((i) => !(i in g.agreed));
-    // Everyone answered but someone said no: the host decides whether to redraw or lock.
-    return todo.length || Object.values(g.agreed).every(Boolean) ? todo : null;
+    // Once all have answered the host always decides, even if all said yes: an automatic lock
+    // would tell everyone who said yes that someone else said no.
+    return todo.length ? todo : null;
   }
   if (g.phase === 'done' || g.phase === 'review') return null; // review waits for the host
   // Too few ideas for everyone to get a different one: the draw waits for more, so nobody counts as done.
@@ -268,7 +269,7 @@ export function view(g, id, ids, name, isHost = false) {
   }
   if (g.phase === 'agree') { v.done = id in g.agreed; v.saidNo = g.agreed[id] === false; v.gift = m ? label(m.gift) : ''; v.redraws = g.redraws;
     const all = ready(g, ids).every((i) => i in g.agreed);
-    if (isHost && all) v.noes = Object.values(g.agreed).filter((x) => !x).length; // a count, and only once all have answered
+    if (isHost && all) v.noes = ready(g, ids).filter((i) => g.agreed[i] === false).length; // a count, and only once all have answered
     if (isHost) v.nextLabel = 'Lock the draw';
   }
   if (isHost && ['agree', 'done'].includes(g.phase)) v.canRedraw = true;
