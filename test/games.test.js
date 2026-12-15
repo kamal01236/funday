@@ -55,6 +55,7 @@ test('story: only the last line shows and authors stay hidden until the end', ()
 test('gifts: anonymous from start to finish', () => {
   const { room, ps, host, act, see } = setup('gifts', 5, { budget: '₹700' });
   ps.forEach((p, i) => act(p, { ideas: [`gift${i}a`, `gift${i}b`] }));
+  host('next'); // the host checks the list, then voting opens
   let v = see(ps[0]);
   assert.equal(v.view.phase, 'vote');
   assert.equal(v.view.gifts.length, 10);
@@ -89,7 +90,9 @@ test('gifts: anonymous from start to finish', () => {
   R.perform(room, ps[4], { type: 'leave' }); // leaving must not wreck a finished draw
   assert.equal(see(ps[0]).view.phase, 'done');
   host('next');
-  assert.equal(see(ps[1]).view.pairs.length, 5);
+  assert.equal(see(ps[0]).view.pairs.length, 5);
+  assert.equal(see(ps[1]).view.pairs.length, 1); // non-hosts see only their own pair
+  assert.equal(see(ps[1]).view.pairs[0].from, ps[1].name);
 });
 
 test('gifts: everyone gets a different gift; the draw waits for enough ideas; a leaver is never drawn', () => {
@@ -98,6 +101,7 @@ test('gifts: everyone gets a different gift; the draw waits for enough ideas; a 
   act(ps[1], { ideas: ['Mug'] });
   host('next');
   assert.equal(see(ps[0]).view.gifts.length, 1);
+  host('next');
   host('next');
   host('kick', { id: ps[4].id });
   ps.slice(0, 4).forEach((p) => act(p, { gifts: [1] }));
@@ -240,6 +244,7 @@ test('truth or lie: being sure pays 3 when right and costs 1 when wrong', () => 
 test('gifts: notes, chat and the redraw limit stay between the right people', () => {
   const { room, ps, host, act, see } = setup('gifts', 4);
   ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p) => act(p, { gifts: [1] }));
   const ids = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p, i) => act(p, { want: [ids[0]], give: ids.slice(0, 3), note: `size ${i}` }));
@@ -311,8 +316,9 @@ test('reactions: only known emoji, and not too fast', () => {
 });
 
 test('gifts: nobody can tell who asked for a new draw', () => {
-  const { ps, act, see } = setup('gifts', 4);
+  const { ps, host, act, see } = setup('gifts', 4);
   ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p) => act(p, { gifts: [1] }));
   const ids = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p) => act(p, { want: [ids[0]], give: ids.slice(0, 3) }));
@@ -348,6 +354,7 @@ test('story: each turn is a fresh random sheet, never one you wrote on', () => {
 test('gifts: the host can switch the Santa chat off and on', () => {
   const { room, ps, host, act, see } = setup('gifts', 4, { chat: 'off' });
   ps.forEach((p, i) => act(p, { ideas: [`idea${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p) => act(p, { gifts: [1] }));
   const ids = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p) => act(p, { want: [ids[0]], give: ids.slice(0, 3) }));
@@ -373,6 +380,7 @@ test('gifts: the host can switch the Santa chat off and on', () => {
 test('gifts: latecomers join an unlocked draw, or are slotted into a locked one', () => {
   const { room, ps, host, act, see } = setup('gifts', 3);
   ps.forEach((p, i) => act(p, { ideas: [`g${i}a`, `g${i}b`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p) => act(p, { gifts: [1] }));
   const pool = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p) => act(p, { want: [pool[0]], give: [pool[1]] }));
@@ -402,7 +410,7 @@ test('gifts: latecomers join an unlocked draw, or are slotted into a locked one'
   const mover = [...ps, late1].find((p) => p.id === moved[0]);
   assert.ok(see(mover).view.moved);
   host('next');
-  assert.equal(see(late2).view.pairs.length, 5);
+  assert.equal(see(late2).view.pairs.length, 1);
 });
 
 test('gifts: one person per location, but not for same-machine visits', () => {
@@ -418,8 +426,9 @@ test('gifts: one person per location, but not for same-machine visits', () => {
 });
 
 test('gifts: a latecomer waits if every giver has already chatted', () => {
-  const { room, ps, act, see } = setup('gifts', 3, { budget: '1' });
+  const { room, ps, host, act, see } = setup('gifts', 3, { budget: '1' });
   ps.forEach((p, i) => act(p, { ideas: [`x${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p) => act(p, { gifts: [1] }));
   const pool = see(ps[0]).view.gifts.map((g) => g.id);
   ps.forEach((p) => act(p, { want: [pool[0]], give: [pool[0]] }));
@@ -436,10 +445,11 @@ test('gifts: a latecomer waits if every giver has already chatted', () => {
 });
 
 test('gifts: 5 ideas, host-set vote count, live totals without voters, 3 to give', () => {
-  const { ps, act, see } = setup('gifts', 3);
+  const { ps, host, act, see } = setup('gifts', 3);
   assert.throws(() => act(ps[0], { ideas: ['a', 'b', 'c', 'd', 'e', 'f'] }), /up to 5/);
   act(ps[0], { ideas: ['a', 'b', 'c', 'd', 'e'] });
   ps.slice(1).forEach((p, i) => act(p, { ideas: [`z${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   let v = see(ps[0]).view;
   assert.equal(v.gifts.length, 7); assert.equal(v.maxVotes, 3);
   assert.throws(() => act(ps[0], { gifts: [1, 2, 3, 4] }), /up to 3/);
@@ -456,8 +466,9 @@ test('gifts: 5 ideas, host-set vote count, live totals without voters, 3 to give
 });
 
 test('gifts: votes stay open while picking, also for latecomers, and decide the list at the draw', () => {
-  const { room, ps, act, see } = setup('gifts', 3);
+  const { room, ps, host, act, see } = setup('gifts', 3);
   ps.forEach((p, i) => act(p, { ideas: [`a${i}`, `b${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p) => act(p, { gifts: [1] }));
   assert.equal(room.g.phase, 'pick');
   const late = R.join(room, 'Late');
@@ -473,8 +484,9 @@ test('gifts: votes stay open while picking, also for latecomers, and decide the 
 });
 
 test('gifts: while picking, each player sees only their own votes, picks and note', () => {
-  const { ps, act, see } = setup('gifts', 4);
+  const { ps, host, act, see } = setup('gifts', 4);
   ps.forEach((p, i) => act(p, { ideas: [`i${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   ps.forEach((p, i) => act(p, { gifts: [i + 1] }));
   act(ps[0], { gifts: [2] });
   ps.slice(0, 3).forEach((p, i) => act(p, { want: [i + 1], give: [((i + 1) % 4) + 1], note: `secretnote${i}` }));
@@ -497,6 +509,7 @@ test('gifts: the occasion is shown to everyone, with Secret Santa as the default
 test('gifts: votes allowed match the number of players, and voting is required before picks count', () => {
   const { room, ps, host, act, see } = setup('gifts', 4);
   ps.forEach((p, i) => act(p, { ideas: [`a${i}`, `b${i}`] }));
+  host('next'); // the host checks the list, then voting opens
   assert.equal(see(ps[0]).view.maxVotes, 4);
   act(ps[0], { gifts: [1, 2, 3, 4] });
   assert.throws(() => act(ps[1], { gifts: [1, 2, 3, 4, 5] }), /up to 4/);
@@ -510,4 +523,25 @@ test('gifts: votes allowed match the number of players, and voting is required b
   act(ps[3], { gifts: [2] });
   act(ps[3], { want: [1], give: [2] });
   assert.equal(room.g.phase, 'agree');
+});
+
+test('gifts: the host fixes, removes and adds suggestions before anyone votes', () => {
+  const { room, ps, host, act, see } = setup('gifts', 3);
+  ps.forEach((p, i) => act(p, { ideas: [`ok${i}`, i ? `bad${i}` : 'mugg'] }));
+  assert.equal(see(ps[0]).view.phase, 'review');
+  assert.equal(see(ps[1]).view.gifts, undefined); // only the host sees the list before it's final
+  noLeak(see(ps[1]).view, 'ok', 'bad', 'mugg');
+  assert.throws(() => act(ps[1], { gifts: [1] }), /checking the list/);
+  const cur = (data) => host('curate', { data }), id = (l) => see(ps[0]).view.gifts.find((x) => x.label === l).id;
+  assert.throws(() => R.perform(room, ps[1], { type: 'curate', data: { op: 'remove', id: 1 } }), /Only the host/);
+  cur({ op: 'edit', id: id('mugg'), label: 'Mug' });
+  for (const l of ['bad1', 'bad2']) cur({ op: 'remove', id: id(l) });
+  assert.throws(() => cur({ op: 'add', label: 'MUG' }), /already on the list/);
+  cur({ op: 'add', label: 'Plant' });
+  assert.ok(see(ps[0]).view.gifts.every((g) => Object.keys(g).join() === 'id,label'));
+  host('next');
+  assert.throws(() => cur({ op: 'add', label: 'Late' }), /before voting/);
+  const v = see(ps[1]).view;
+  assert.equal(v.phase, 'vote');
+  assert.deepEqual(v.gifts.map((g) => g.label).sort(), ['Mug', 'Plant', 'ok0', 'ok1', 'ok2']);
 });

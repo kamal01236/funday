@@ -298,6 +298,9 @@ const screens = {
 
   gifts: {
     ideas: (v) => (v.done ? `${h2('Your ideas are in')}<p>Nobody can see which ones are yours.</p>` : `${h2('What would make a good gift?', `${esc(v.occasion)} · Budget: ${esc(v.budget)}`)}<p>Suggest up to 5. Nobody will see they came from you.</p><form data-form="ideas">${[1, 2, 3, 4, 5].map((i) => `<div class="field"><label for="idea${i}">Gift idea ${i}${i > 1 ? ' (optional)' : ''}</label><input id="idea${i}" data-draft maxlength="80" autocomplete="off"></div>`).join('')}<div class="row"><button class="btn main">Hand in ideas</button></div></form>`),
+    review: (v) => (!v.gifts ? `${h2('The host is checking the suggestions')}<p>They can fix or remove anything that doesn’t fit, then everyone votes on the final list.</p>` : `${h2('Check the suggestions', `${esc(v.occasion)} · Budget: ${esc(v.budget)}`)}<p>Only you see this. Fix typos, remove anything off-budget or unsuitable, and add gifts if needed. Everyone votes on the list once you start voting.</p>
+      <ul class="list">${v.gifts.map((x) => `<li><form data-form="fix" data-id="${x.id}" class="row"><label class="sr" for="fix${x.id}">Gift</label><input id="fix${x.id}" value="${esc(x.label)}" maxlength="80" autocomplete="off"><button class="btn main">Save</button><button type="button" class="btn" id="drop-${x.id}" data-do="drop" data-id="${x.id}">Remove</button></form></li>`).join('')}</ul>
+      <form data-form="add" class="field"><label for="add">Add a gift</label><input id="add" data-draft maxlength="80" autocomplete="off"><div class="row"><button class="btn main">Add gift</button></div></form>`),
     vote(v) {
       ui.votes ??= [...v.mine];
       const on = ui.votes, same = on.length === v.mine.length && on.every((x) => v.mine.includes(x));
@@ -328,7 +331,7 @@ const screens = {
       ${v.chatOn ? '' : '<p class="hint">The host has turned the Santa chat off.</p>'}
       ${!v.toThem ? '' : chat('giftee', `Message ${esc(v.to)} anonymously`, 'They’ll see it as from their Secret Santa.', v.toThem, 'Ask what they like, or drop a hint…')}` : (v.waitlist ? `${h2('You’re on the waiting list')}<p>Everyone in the draw has already started chatting with their giftee, so you can’t be slotted in without someone noticing. You’ll see all the pairs at the reveal.</p>` : h2('The draw is locked'))}
       ${v.fromSanta ? chat('santa', 'Your Secret Santa', v.few ? 'Someone is getting you a gift. They can read what you write here. With only 3 players, you can probably work out who it is.' : 'Someone is getting you a gift. They can read what you write here, but you won’t find out who they are until the reveal.', v.fromSanta, 'Say thanks, or drop a hint…') : ''}`,
-    end: (v) => `${h2('Who gave what to whom', esc(v.occasion))}<div class="scroll"><table class="board"><thead><tr><th scope="col">From</th><th scope="col">Gift</th><th scope="col">To</th></tr></thead><tbody>${v.pairs.map((p) => `<tr><td>${esc(p.from)}</td><td>${esc(p.gift)}</td><td>${esc(p.to)}</td></tr>`).join('')}</tbody></table></div>`,
+    end: (v) => `${h2(v.host ? 'Who gave what to whom' : 'The pairs are with the host', esc(v.occasion))}${v.host ? '<p>Only you can see this list.</p>' : '<p>Only the host can see who gave to whom. Here’s your part.</p>'}<div class="scroll"><table class="board"><thead><tr><th scope="col">From</th><th scope="col">Gift</th><th scope="col">To</th></tr></thead><tbody>${v.pairs.map((p) => `<tr><td>${esc(p.from)}</td><td>${esc(p.gift)}</td><td>${esc(p.to)}</td></tr>`).join('')}</tbody></table></div>`,
   },
 
   truth: {
@@ -403,6 +406,7 @@ const clicks = {
   react: (e) => fetch(`/api/rooms/${code}/do`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, type: 'react', emoji: e }) }).catch(() => {}),
   giftvote: (id) => toggle('votes', +id, S.view.maxVotes || 99),
   castGifts: () => act({ gifts: ui.votes }),
+  drop: (id) => confirm('Remove this suggestion?') && doIt('curate', { data: { op: 'remove', id: +id } }),
   want: (id) => toggle('want', +id, 3),
   give: (id) => toggle('give', +id, 3),
   sendPicks: () => act({ want: ui.want, give: ui.give, note: $('#note')?.value ?? '' }),
@@ -434,6 +438,13 @@ document.addEventListener('submit', async (e) => {
   if (kind === 'chat') {
     const box = $('textarea', f);
     if (await act({ to: f.dataset.to, say: box.value })) { delete drafts[`${S.step}|${box.id}`]; box.value = ''; }
+    btn.disabled = false;
+    return;
+  }
+  if (kind === 'fix' || kind === 'add') {
+    const box = $('input', f), data = kind === 'add' ? { op: 'add', label: box.value } : { op: 'edit', id: +f.dataset.id, label: box.value };
+    if (kind === 'add') delete drafts[`${S.step}|add`];
+    if (await doIt('curate', { data }) && kind === 'add') box.value = '';
     btn.disabled = false;
     return;
   }

@@ -149,6 +149,11 @@ const hostOnly = {
     if (!room.g || room.g.phase === 'end' || !m.flip) fail('That can’t be changed now.');
     m.flip(room.g, String(d.key ?? ''));
   },
+  curate(room, d) {
+    const m = games[room.game];
+    if (!room.g || !m.curate) fail('That can’t be changed now.');
+    m.curate(room.g, d.data && typeof d.data === 'object' ? d.data : {});
+  },
   lobby(room) { if (room.g) toLobby(room); },
   kick(room, d) { if (d.id === room.host) fail('You can’t remove yourself.'); remove(room, d.id); },
 };
@@ -187,6 +192,6 @@ export function viewFor(room, me) {
     hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS,
     timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id) })),
-    view: room.g ? m.view(room.g, me.id, ids, nameIn(room)) : null,
+    view: room.g ? m.view(room.g, me.id, ids, nameIn(room), room.host === me.id) : null,
   };
 }

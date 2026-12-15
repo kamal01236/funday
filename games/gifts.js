@@ -7,6 +7,7 @@ export const meta = {
   rules: [
     'The host names the occasion, like Secret Santa, Diwali or a farewell, and sets one budget for everyone.',
     'Everyone suggests up to 5 gifts within the budget. Nobody can see who suggested what.',
+    'Then the host checks the list privately: they can fix, remove or add suggestions, and only the final list is shown to everyone for voting.',
     'Everyone must vote. You can vote for as many suggestions as there are people in the swap, which is also how many gifts make the final list, so you can back every gift you’d rank highly. Everyone sees the vote counts live, with the most popular gifts at the top, but never who voted for what. You can change your votes at any time until the draw, and so can anyone who joins late.',
     'When the draw happens, the top gifts at that moment make the final list, one per player. Everyone gets a different gift, so the draw waits until there are at least as many ideas as players. You can keep suggesting gifts while you pick, up to 5 each in all.',
     'Meanwhile, from the gifts, privately pick up to 3 gifts you’d like to get, and up to 3 you could give. You can add a note for whoever gives to you, like a size or “no chocolate”.',
@@ -15,7 +16,7 @@ export const meta = {
     'If the host has the Santa chat on, you can send anonymous messages to the person you’re giving to until the reveal, and they can reply to their Secret Santa. The host can turn it on or off at any time. With only 3 players, you can work out who your Santa is.',
     'Latecomers can join until the reveal. Before the draw locks they’re added to it. After it locks they pick their gifts and are slotted in: they give a gift nobody else is giving yet, and one or two givers who haven’t started chatting are given new recipients (their gift stays the same) and are told so. If every giver has already chatted, the newcomer waits and isn’t in this swap.',
     'One person per location: you can’t join the same swap twice from one network.',
-    'After the gifts are handed over, the host can reveal all the pairs.',
+    'After the gifts are handed over, the host can reveal the pairs. Only the host sees who gave to whom; everyone else still sees only their own gift.',
   ],
   options: [
     { key: 'occasion', label: 'Occasion', text: 40, def: 'Secret Santa' },
@@ -93,7 +94,7 @@ const ready = (g, ids) => ids.filter((i) => !late(g)[i]);
 /** Someone joined mid-game. Until voting closes they just play; after that they owe picks first. */
 export function joined(g, id) {
   if (g.phase === 'end') return false;
-  if (['pick', 'ideas', 'vote'].includes(g.phase)) return true;
+  if (['pick', 'ideas', 'review', 'vote'].includes(g.phase)) return true;
   (g.late ||= {})[id] = true;
   return true;
 }
@@ -131,7 +132,19 @@ function redraw(g, ids) {
   g.agreed = {}; // id -> true (yes) or false (asked for a new draw)
 }
 
+/** Host only, before voting: fix, remove or add suggestions so only a clean list is shown to everyone. */
+export function curate(g, d) {
+  if (g.phase !== 'review') fail('The list can only be changed before voting.');
+  const find = () => g.ideas.find((x) => x.id === d.id) ?? fail('That gift isn’t on the list.');
+  const clash = (label, self) => { if (g.ideas.some((x) => x !== self && x.label.toLowerCase() === label.toLowerCase())) fail('That gift is already on the list.'); };
+  if (d.op === 'remove') g.ideas = g.ideas.filter((x) => x !== find());
+  else if (d.op === 'edit') { const x = find(), label = text(d.label, 80, 'a gift'); clash(label, x); x.label = label; }
+  else if (d.op === 'add') { const label = text(d.label, 80, 'a gift'); clash(label); g.ideas.push({ id: Math.max(0, ...g.ideas.map((x) => x.id)) + 1, label }); }
+  else fail('Unknown change.');
+}
+
 export function act(g, id, d, ids) {
+  if (g.phase === 'review') fail('The host is checking the list. Voting opens soon.');
   if (g.phase === 'ideas') {
     if (g.handed[id]) fail('You’ve already handed in your ideas.');
     addIdeas(g, id, d.ideas);
@@ -186,7 +199,7 @@ export function flip(g, key) {
 const santaOf = (g, id) => Object.keys(g.match).find((k) => g.match[k].to === id);
 export function waiting(g, ids) {
   if (g.phase === 'agree') return ids.filter((i) => !(i in g.agreed));
-  if (g.phase === 'done') return null;
+  if (g.phase === 'done' || g.phase === 'review') return null; // review waits for the host
   // Too few ideas for everyone to get a different one: the draw waits for more, so nobody counts as done.
   if (g.phase === 'pick' && g.ideas.length < ids.length) return ids;
   if (g.phase === 'pick') return ids.filter((i) => !g.picks[i] || !g.votes[i]);
@@ -202,6 +215,10 @@ export function next(g, ids) {
     if (!g.ideas.length) fail('You need at least one gift idea first.');
     // Shuffled and renumbered, so the order says nothing about who suggested what.
     g.ideas = shuffle(g.ideas).map((x, i) => ({ id: i + 1, label: x.label }));
+    g.phase = 'review';
+  } else if (g.phase === 'review') {
+    if (!g.ideas.length) fail('Add at least one gift first.');
+    g.ideas = shuffle(g.ideas); // added ones don't sit at the end
     g.phase = 'vote';
   } else if (g.phase === 'vote') {
     g.ideas = shuffle(g.ideas); // tie order for the rest of the game
@@ -216,11 +233,15 @@ export function next(g, ids) {
   else if (g.phase === 'done') g.phase = 'end';
   g.n++;
 }
-export function view(g, id, ids, name) {
+export function view(g, id, ids, name, isHost = false) {
   const label = (i) => g.ideas.find((x) => x.id === i)?.label ?? '';
   const m = g.match[id], v = { phase: g.phase, occasion: g.occasion || 'Secret Santa', budget: g.budget, date: g.date, chatOn: chatOn(g) };
   if (g.phase !== 'end') v.switches = [{ key: 'chat', on: chatOn(g), label: 'Santa chat' }];
   if (g.phase === 'ideas') v.done = !!g.handed[id];
+  if (g.phase === 'review') {
+    v.nextLabel = 'Show the list and start voting';
+    if (isHost) v.gifts = g.ideas.map((x) => ({ id: x.id, label: x.label })); // labels only, never who suggested them
+  }
   if (g.phase === 'vote') {
     v.done = !!g.votes[id]; v.mine = g.votes[id] || []; v.maxVotes = ids.length; v.gifts = ranked(g);
   }
@@ -240,9 +261,13 @@ export function view(g, id, ids, name) {
     if (m && chatOn(g)) v.toThem = mine(id);
     if (s && chatOn(g)) v.fromSanta = mine(s);
     v.few = Object.keys(g.match).length < 4; // with 3 players, everyone can work out their Santa
-    v.nextLabel = 'Reveal all the pairs';
-    v.confirm = 'Show everyone who gave to whom? Only do this after the gifts are handed over.';
+    v.nextLabel = 'Reveal the pairs to me';
+    v.confirm = 'See who gave to whom? Only you, the host, will see the pairs. Do this after the gifts are handed over.';
   }
-  if (g.phase === 'end') v.pairs = Object.entries(g.match).map(([from, x]) => ({ from: name(from), to: name(x.to), gift: label(x.gift) }));
+  if (g.phase === 'end') {
+    // Only the host sees every pair; everyone else sees just the gift they gave.
+    v.host = isHost;
+    v.pairs = Object.entries(g.match).filter(([from]) => isHost || from === id).map(([from, x]) => ({ from: name(from), to: name(x.to), gift: label(x.gift) }));
+  }
   return v;
 }

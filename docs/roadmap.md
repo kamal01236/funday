@@ -10,6 +10,7 @@ Last updated 14 December 2026 (hosting online).
 - Secret Gift Swap: every member receives a different gift; ideas can be added while picking
 - Secret Gift Swap: voting required, votes up to the number of players
 - Secret Gift Swap: an occasion setting, default Secret Santa
+- Secret Gift Swap: the host checks the suggestions (add, edit, remove) before they are shown to everyone for voting
 - Tests for rules and secrecy; a browser test that plays all four games with three players
 - Make commands for running in WSL
 - Every game: emoji reactions, optional turn timer (Story, Truth, Excuses), progress bar, confetti
@@ -22,6 +23,7 @@ Last updated 14 December 2026 (hosting online).
 - `tools/server-setup.sh`: one command puts the app on a free cloud VM with HTTPS ([B-04](backlog.md#b-04) once tried)
 - Privacy review of the new features: a "no" to the gift draw stays anonymous, draws don't give away your Santa, story order doesn't group lines by author
 - Docs for carrying on: game sheets, backlog, decisions, testing, playtest and writing guides; Claude skills and a secrecy-review agent
+- Gift swap: the reveal shows all pairs to the host only; other players see just their own pair (15 December 2026)
 
 ## Not tested yet
 - `make share`, which needs Windows admin, and joining from a second computer

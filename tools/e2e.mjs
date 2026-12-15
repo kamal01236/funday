@@ -59,6 +59,7 @@ try{
  // gifts
  await a.click('#game-gifts');await a.wait('#opt-budget');await a.set('#opt-budget','₹800');await a.click('#start');
  for(const[i,p]of ps.entries()){await p.wait('#idea1');await p.set('#idea1','Desk plant '+i);await p.set('#idea2','Fancy mug '+i);await p.click('form .main')}
+ await a.text('Check the suggestions');await a.set('#add','Board game');await a.click('[data-form=add] .main');await a.wait('input[value="Board game"]');await a.shot('review');await a.click('#next');
  for(const p of ps){await p.wait('#giftvote-1');await p.click('#giftvote-1');await p.click('#giftvote-2');if(p ===b)await b.shot('giftvote-m');await p.click('#castGifts')}
  for(const p of ps){await p.wait('.gift');await p.click('[data-do=want]');await p.click('[data-do=give]');await p.set('#note','Size M, no chocolate');if(p ===b)await b.shot('pick-m');if(p ===a)await a.shot('pick');await p.click('#sendPicks')}
  await b.wait('#again');await b.click('#again');await b.text('You asked for a new draw');for(const p of [a,c]){await p.wait('#agree');await p.click('#agree')}
