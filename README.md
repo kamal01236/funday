@@ -35,7 +35,27 @@ make share    # asks for Windows admin
 make start    # or make deploy
 ```
 
-Run `make share` again if your computer's address changes. It doesn't open the app to public Wi-Fi. If company policy blocks it, or your team is remote, the app needs hosting on a server they can reach.
+Run `make share` again if your computer's address changes. It doesn't open the app to public Wi-Fi. If company policy blocks it, or your team is remote, put it online instead.
+
+## Put it online for free
+
+This runs it on an always-free cloud server with HTTPS and a free web address, so anyone can join from anywhere. Your computer doesn't need to be on.
+
+1. **Get a free server.** Create an Oracle Cloud account and make an "Always Free" VM (Ampere A1 or E2.1.Micro) with **Ubuntu 24.04**. Google Cloud's free e2-micro, in a US region, also works. Both ask for a card to confirm who you are, but don't charge for free-tier machines. Note the server's public IP address.
+2. **Open the web ports in the cloud's firewall.** Oracle: in the VM's subnet, open Security List and add ingress rules for TCP 80 and 443 from `0.0.0.0/0`. Google Cloud: tick "Allow HTTP" and "Allow HTTPS" on the VM.
+3. **Get a free web address.** At duckdns.org, sign in, create a subdomain such as `funday`, and set its IP to the server's public IP. Your address is then `funday.duckdns.org`.
+4. **Install it.** Connect with SSH and run:
+   ```sh
+   sudo apt-get update && sudo apt-get install -y git
+   sudo git clone https://github.com/kamal01236/funday.git /opt/funday
+   cd /opt/funday && sudo sh tools/server-setup.sh funday.duckdns.org
+   ```
+   If the repository is private, clone it with a GitHub access token, or copy the folder over with `scp`.
+5. Open `https://funday.duckdns.org`. The first visit can take up to a minute while the certificate is issued.
+
+To update after new changes are pushed: `cd /opt/funday && sudo git pull && sudo sh tools/server-setup.sh funday.duckdns.org`.
+
+Requests are rate limited per address, but anyone with the address can start rooms. Share it with your team, not publicly.
 
 ## Run it on Windows
 
@@ -45,7 +65,7 @@ npm start
 
 ## Privacy
 
-Players can't see each other's secrets, but whoever runs the server can, by opening `data/rooms.json`.
+Players can't see each other's secrets, but whoever runs the server can, by opening `data/rooms.json` (`/var/lib/funday/rooms.json` on a cloud server).
 
 ## Working on it
 

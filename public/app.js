@@ -100,20 +100,41 @@ function enter(c, t) {
   app.innerHTML = `<header class="top">${brand}</header><p>Joining…</p>`;
   connect();
 }
+function receive(d) {
+  if (d.gone) return gone('You’re no longer in that room.');
+  if (d.react) return float(d.react);
+  S = d; S.until = d.timeLeft === null ? null : Date.now() + d.timeLeft; render();
+}
+let polling = false; // some proxies (Cloudflare quick tunnels) hold the event stream back, so ask for updates instead
 function connect() {
+  if (polling) return poll();
   const es = stream = new EventSource(`/api/rooms/${code}/events?token=${encodeURIComponent(token)}`);
-  es.onmessage = (e) => {
-    const d = JSON.parse(e.data);
-    if (d.gone) return gone('You’re no longer in that room.');
-    if (d.react) return float(d.react);
-    S = d; S.until = d.timeLeft === null ? null : Date.now() + d.timeLeft; render();
-  };
+  let heard = false; // the server sends the room at once, so silence means the stream is being held back
+  setTimeout(() => { if (!heard && es === stream && es.readyState === EventSource.OPEN) { es.close(); polling = true; connect(); } }, 5000);
+  es.onmessage = (e) => { heard = true; receive(JSON.parse(e.data)); };
   es.onerror = async () => {
     const off = $('#offline'); if (off) off.hidden = false;
     if (es.readyState !== EventSource.CLOSED) return; // the browser is already retrying
     try { await api(`/rooms/${code}`); } catch (e) { if (e.status === 404 && es === stream) return gone('That room has closed.'); }
     setTimeout(() => { if (es === stream && code) connect(); }, 3000);
   };
+}
+function poll() {
+  const me = stream = { close() { me.closed = true; } };
+  (async function loop(v) {
+    while (!me.closed) {
+      try {
+        const r = await api(`/rooms/${code}/poll?token=${encodeURIComponent(token)}${v === undefined ? '' : `&v=${v}`}`);
+        if (me.closed) return;
+        v = r.v; receive(r.data);
+      } catch (e) {
+        if (me.closed) return;
+        const off = $('#offline'); if (off) off.hidden = false;
+        if (e.status === 404) return gone('That room has closed.');
+        await new Promise((ok) => setTimeout(ok, 3000)); v = undefined;
+      }
+    }
+  })();
 }
 function gone(msg) { store.set(code, null); history.replaceState({}, '', '/'); home(msg); }
 
@@ -276,26 +297,38 @@ const screens = {
   },
 
   gifts: {
-    ideas: (v) => (v.done ? `${h2('Your ideas are in')}<p>Nobody can see which ones are yours.</p>` : `${h2('What would make a good gift?', `Budget: ${esc(v.budget)}`)}<p>Suggest up to 3. Nobody will see they came from you.</p><form data-form="ideas">${[1, 2, 3].map((i) => `<div class="field"><label for="idea${i}">Gift idea ${i}${i > 1 ? ' (optional)' : ''}</label><input id="idea${i}" data-draft maxlength="80" autocomplete="off"></div>`).join('')}<div class="row"><button class="btn main">Hand in ideas</button></div></form>`),
+    ideas: (v) => (v.done ? `${h2('Your ideas are in')}<p>Nobody can see which ones are yours.</p>` : `${h2('What would make a good gift?', `${esc(v.occasion)} · Budget: ${esc(v.budget)}`)}<p>Suggest up to 5. Nobody will see they came from you.</p><form data-form="ideas">${[1, 2, 3, 4, 5].map((i) => `<div class="field"><label for="idea${i}">Gift idea ${i}${i > 1 ? ' (optional)' : ''}</label><input id="idea${i}" data-draft maxlength="80" autocomplete="off"></div>`).join('')}<div class="row"><button class="btn main">Hand in ideas</button></div></form>`),
     vote(v) {
-      if (v.done) return `${h2('Your votes are in')}<p>The most popular gifts make the final list.</p>`;
-      const on = ui.votes ?? [];
-      return `${h2('Vote for the best gifts', `Budget: ${esc(v.budget)}`)}<p>Pick up to 3.</p><div class="list">${v.gifts.map((x) => pickBtn('giftvote', x.id, on.includes(x.id), esc(x.label))).join('')}</div><div class="row"><button class="btn main" id="castGifts" data-do="castGifts" ${on.length ? '' : 'disabled'}>Vote</button></div>`;
+      ui.votes ??= [...v.mine];
+      const on = ui.votes, same = on.length === v.mine.length && on.every((x) => v.mine.includes(x));
+      return `${h2('Vote for the best gifts', `${esc(v.occasion)} · Budget: ${esc(v.budget)}`)}<p>Voting is required. You have up to ${n(v.maxVotes, 'vote')}, one for each gift on the final list. Live counts, most popular first. Nobody sees who voted for what.</p>${v.done ? '<p class="hint">Your votes are in. You can still change them until everyone has voted.</p>' : ''}<div class="list">${v.gifts.map((x) => pickBtn('giftvote', x.id, on.includes(x.id), `${esc(x.label)} <span class="hint">${n(x.votes, 'vote')}</span>`)).join('')}</div><div class="row"><button class="btn main" id="castGifts" data-do="castGifts" ${on.length && !same ? '' : 'disabled'}>${v.done ? 'Change my votes' : 'Vote'}</button></div>`;
     },
     pick(v) {
-      if (v.done) return `${h2('Your picks are in')}<p>Next, the draw.</p>`;
-      const want = ui.want ?? [], give = ui.give ?? [];
-      return `${h2('What would you like, and what could you give?', `Budget: ${esc(v.budget)}`)}<p>These are the top gifts, most votes first. Pick up to 3 you’d like and at least one you could give. Nobody else sees this.</p>
-        <ul class="list">${v.gifts.map((x) => `<li class="gift"><div>${esc(x.label)}<br><span class="hint">${n(x.votes, 'vote')}</span></div><div class="opts">${pickBtn('want', x.id, want.includes(x.id), want.includes(x.id) ? `I’d like this: choice ${want.indexOf(x.id) + 1}` : 'I’d like this')}${pickBtn('give', x.id, give.includes(x.id), 'I could give this')}</div></li>`).join('')}</ul>
-        <div class="field"><label for="note">A note for whoever gives to you (optional)</label><p class="hint">Like a size, a colour, or “no chocolate”. Only your Secret Santa sees it.</p><input id="note" data-draft maxlength="140" autocomplete="off"></div>
-        <div class="row"><button class="btn main" id="sendPicks" data-do="sendPicks" ${want.length && give.length ? '' : 'disabled'}>Hand in picks</button></div>`;
+      if (v.late) {
+        const want = ui.want ?? [], give = ui.give ?? [];
+        return `${h2('Welcome! Pick your gifts to join the swap', `${esc(v.occasion)} · Budget: ${esc(v.budget)}`)}<p>The draw has started. Everyone gets a different gift, so you’ll give one that nobody else is giving yet, preferably one you mark “I could give this”. Pick up to 3 you’d like and up to 3 you could give (at least one of each). Nobody else sees this.</p>${v.spare ? '' : '<p class="twist">Every gift on the list is taken. Suggest a new one below first.</p>'}
+          <ul class="list">${v.gifts.map((x) => `<li class="gift"><div>${esc(x.label)}<br><span class="hint">${n(x.votes, 'vote')}</span></div><div class="opts">${pickBtn('want', x.id, want.includes(x.id), want.includes(x.id) ? `I’d like this: choice ${want.indexOf(x.id) + 1}` : 'I’d like this')}${pickBtn('give', x.id, give.includes(x.id), 'I could give this')}</div></li>`).join('')}</ul>
+          ${v.ideasLeft > 0 ? `<form data-form="more" class="field"><label for="more">Suggest another gift (${v.ideasLeft} left)</label><input id="more" data-draft maxlength="80" autocomplete="off"><div class="row"><button class="btn main">Add gift</button></div></form>` : ''}
+          <div class="field"><label for="note">A note for whoever gives to you (optional)</label><p class="hint">Like a size, a colour, or “no chocolate”. Only your Secret Santa sees it.</p><input id="note" data-draft maxlength="140" autocomplete="off"></div>
+          <div class="row"><button class="btn main" id="sendPicks" data-do="sendPicks" ${want.length && give.length ? '' : 'disabled'}>Hand in picks</button></div>`;
+      }
+      ui.votes ??= [...v.mine]; ui.want ??= [...(v.want ?? [])]; ui.give ??= [...(v.give ?? [])];
+      const on = ui.votes, want = ui.want, give = ui.give;
+      const sameVotes = on.length === v.mine.length && on.every((x) => v.mine.includes(x));
+      return `${h2('Vote, and pick what you’d like and could give', `${esc(v.occasion)} · Budget: ${esc(v.budget)}`)}<p>Counts are live, most votes first. Votes stay open until the draw: the top ${v.listSize} at that moment make the final list. Nobody sees who voted or picked what.</p>${v.need ? `<p class="twist">Everyone gets a different gift, so the draw needs ${n(v.need, 'more idea')}. Suggest some below.</p>` : ''}
+        ${v.voted ? '' : '<p class="twist">Voting is required: vote for at least one gift and save your votes before handing in picks.</p>'}${v.done ? '<p class="hint">Your picks are in. You can still change them, and your votes, until the draw.</p>' : ''}
+        <ul class="list">${v.gifts.map((x, i) => `<li class="gift${i < v.listSize ? '' : ' out'}"><div>${esc(x.label)}<br><span class="hint">${n(x.votes, 'vote')}${i < v.listSize ? ', on the list for now' : ''}</span></div><div class="opts">${pickBtn('giftvote', x.id, on.includes(x.id), on.includes(x.id) ? 'My vote' : 'Vote')}${pickBtn('want', x.id, want.includes(x.id), want.includes(x.id) ? `I’d like this: choice ${want.indexOf(x.id) + 1}` : 'I’d like this')}${pickBtn('give', x.id, give.includes(x.id), 'I could give this')}</div></li>`).join('')}</ul>
+        <div class="row"><button class="btn" id="castGifts" data-do="castGifts" ${on.length && !sameVotes ? '' : 'disabled'}>Save my votes (${on.length} of ${v.maxVotes})</button></div>
+        ${v.ideasLeft > 0 ? `<form data-form="more" class="field"><label for="more">Suggest another gift (${v.ideasLeft} left)</label><input id="more" data-draft maxlength="80" autocomplete="off"><div class="row"><button class="btn main">Add gift</button></div></form>` : ''}
+          <div class="field"><label for="note">A note for whoever gives to you (optional)</label><p class="hint">Like a size, a colour, or “no chocolate”. Only your Secret Santa sees it.</p><input id="note" data-draft maxlength="140" autocomplete="off"></div>
+        <div class="row"><button class="btn main" id="sendPicks" data-do="sendPicks" ${want.length && give.length && v.voted ? '' : 'disabled'}>${v.done ? 'Update my picks' : 'Hand in picks'}</button></div>`;
     },
     agree: (v) => `${h2(v.redraws ? 'The gifts were drawn again' : 'The gifts are drawn')}${v.redraws ? '<p>Someone asked for a new draw, so everyone needs to agree again.</p>' : ''}<div class="big">You’d be giving<b>${esc(v.gift)}</b></div>${v.done ? sent(v.saidNo ? 'You asked for a new draw. It happens once everyone has answered, and nobody will know it was you.' : 'You’ve agreed. Names appear once everyone has.') : v.canRedraw ? '<p>If everyone agrees, the draw locks and you’ll see who it’s for. If you say no, the game draws again once everyone has answered, and nobody will know it was you.</p><div class="row"><button class="btn main" id="agree" data-do="agree">I agree</button><button class="btn" id="again" data-do="again">No, draw again</button></div>' : '<p>That was the last redraw. Agree, or the host will lock it.</p><div class="row"><button class="btn main" id="agree" data-do="agree">I agree</button></div>'}`,
-    done: (v) => `${v.to ? `${h2('You’re a secret gifter')}<div class="big">Give<b>${esc(v.gift)}</b>to<b>${esc(v.to)}</b></div>${v.note ? `<p class="twist">Their note: ${esc(v.note)}</p>` : ''}<p>Keep it secret. The budget is ${esc(v.budget)}${v.date ? ` and swap day is ${esc(v.date)}` : ''}. You can come back to this link on this device to check.</p>
+    done: (v) => `${v.to ? `${h2('You’re a secret gifter')}<div class="big">Give<b>${esc(v.gift)}</b>to<b>${esc(v.to)}</b></div>${v.moved ? '<p class="twist">Someone joined late, so you’re now giving to a different person. Your gift stays the same, and your old recipient still has a Secret Santa.</p>' : ''}${v.note ? `<p class="twist">Their note: ${esc(v.note)}</p>` : ''}<p>Keep it secret. It’s for ${esc(v.occasion)}, the budget is ${esc(v.budget)}${v.date ? ` and swap day is ${esc(v.date)}` : ''}. You can come back to this link on this device to check.</p>
       ${v.chatOn ? '' : '<p class="hint">The host has turned the Santa chat off.</p>'}
-      ${!v.toThem ? '' : chat('giftee', `Message ${esc(v.to)} anonymously`, 'They’ll see it as from their Secret Santa.', v.toThem, 'Ask what they like, or drop a hint…')}` : h2('The draw is locked')}
+      ${!v.toThem ? '' : chat('giftee', `Message ${esc(v.to)} anonymously`, 'They’ll see it as from their Secret Santa.', v.toThem, 'Ask what they like, or drop a hint…')}` : (v.waitlist ? `${h2('You’re on the waiting list')}<p>Everyone in the draw has already started chatting with their giftee, so you can’t be slotted in without someone noticing. You’ll see all the pairs at the reveal.</p>` : h2('The draw is locked'))}
       ${v.fromSanta ? chat('santa', 'Your Secret Santa', v.few ? 'Someone is getting you a gift. They can read what you write here. With only 3 players, you can probably work out who it is.' : 'Someone is getting you a gift. They can read what you write here, but you won’t find out who they are until the reveal.', v.fromSanta, 'Say thanks, or drop a hint…') : ''}`,
-    end: (v) => `${h2('Who gave what to whom')}<div class="scroll"><table class="board"><thead><tr><th scope="col">From</th><th scope="col">Gift</th><th scope="col">To</th></tr></thead><tbody>${v.pairs.map((p) => `<tr><td>${esc(p.from)}</td><td>${esc(p.gift)}</td><td>${esc(p.to)}</td></tr>`).join('')}</tbody></table></div>`,
+    end: (v) => `${h2('Who gave what to whom', esc(v.occasion))}<div class="scroll"><table class="board"><thead><tr><th scope="col">From</th><th scope="col">Gift</th><th scope="col">To</th></tr></thead><tbody>${v.pairs.map((p) => `<tr><td>${esc(p.from)}</td><td>${esc(p.gift)}</td><td>${esc(p.to)}</td></tr>`).join('')}</tbody></table></div>`,
   },
 
   truth: {
@@ -368,10 +401,10 @@ const clicks = {
   castStory: () => act({ story: ui.story, line: ui.line ? ui.line.split('.').map(Number) : null }),
   sure() { ui.sure = !ui.sure; redrawStage(); },
   react: (e) => fetch(`/api/rooms/${code}/do`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, type: 'react', emoji: e }) }).catch(() => {}),
-  giftvote: (id) => toggle('votes', +id, 3),
+  giftvote: (id) => toggle('votes', +id, S.view.maxVotes || 99),
   castGifts: () => act({ gifts: ui.votes }),
   want: (id) => toggle('want', +id, 3),
-  give: (id) => toggle('give', +id, 99),
+  give: (id) => toggle('give', +id, 3),
   sendPicks: () => act({ want: ui.want, give: ui.give, note: $('#note')?.value ?? '' }),
   agree: () => act({ ok: true }),
   again: () => act({ ok: false }),
@@ -404,7 +437,13 @@ document.addEventListener('submit', async (e) => {
     btn.disabled = false;
     return;
   }
-  const data = kind === 'line' ? { text: val('line') } : kind === 'ideas' ? { ideas: [1, 2, 3].map((i) => val(`idea${i}`)) } : { truths: [1, 2, 3, 4].map((i) => val(`truth${i}`)), lies: [1, 2, 3, 4].map((i) => val(`lie${i}`)) };
+  if (kind === 'more') {
+    const box = $('#more', f);
+    if (await act({ ideas: [box.value] })) { delete drafts[`${S.step}|more`]; box.value = ''; }
+    btn.disabled = false;
+    return;
+  }
+  const data = kind === 'line' ? { text: val('line') } : kind === 'ideas' ? { ideas: [1, 2, 3, 4, 5].map((i) => val(`idea${i}`)) } : { truths: [1, 2, 3, 4].map((i) => val(`truth${i}`)), lies: [1, 2, 3, 4].map((i) => val(`lie${i}`)) };
   if (!await act(data)) btn.disabled = false;
 });
 addEventListener('popstate', open);

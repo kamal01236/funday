@@ -1,0 +1,33 @@
+// Limits on how often one address may create rooms, join and act, so a public server can't be flooded.
+// Counts are per fixed window, kept in memory only: a restart forgets them, which is harmless.
+// A whole office may share one address, so limits are set far above what a real team does.
+
+export const RULES = {
+  create: { max: 30, ms: 3600_000 }, // new rooms an hour
+  join: { max: 120, ms: 600_000 }, // joins in 10 minutes
+  post: { max: 600, ms: 60_000 }, // all clicks and messages a minute
+  watch: { max: 600, ms: 60_000 }, // live-update connections and polls a minute
+};
+export const MAX_ROOMS = 5000; // across the whole server
+
+const counts = new Map(); // `${rule}|${address}` -> { n, until }
+
+/** True if this address may do this now; counts the attempt. */
+export function allow(rule, address, now = Date.now()) {
+  const { max, ms } = RULES[rule], key = `${rule}|${address}`;
+  let c = counts.get(key);
+  if (!c || now >= c.until) counts.set(key, (c = { n: 0, until: now + ms }));
+  return ++c.n <= max;
+}
+
+/** Drops finished windows, so the map doesn't grow forever. */
+export function forget(now = Date.now()) { for (const [k, c] of counts) if (now >= c.until) counts.delete(k); }
+
+/**
+ * The visitor's address. Behind a proxy on the same machine (TRUST_PROXY=1), it's the last X-Forwarded-For entry,
+ * the one the proxy added; earlier entries come from the visitor and could be made up.
+ */
+export function addressOf(req, trustProxy) {
+  const fwd = trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean).pop();
+  return fwd || req.socket.remoteAddress || '';
+}

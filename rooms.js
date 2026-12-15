@@ -1,5 +1,5 @@
 // Rooms: who is in, which game is on, and what each player may see.
-import { randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import * as story from './games/story.js';
 import * as gifts from './games/gifts.js';
 import * as truth from './games/truth.js';
@@ -27,13 +27,18 @@ const active = (room) => room.seats.filter((id) => here(room).some((p) => p.id =
 const isOver = (room) => ['done', 'end'].includes(room.g?.phase);
 const stepOf = (room) => `${room.run}.${room.g?.n ?? 0}`;
 
-export function createRoom(name, gameId) {
+/** A one-way fingerprint of the visitor's network, so the address itself is never saved. Same-machine visits don't count. */
+const LOOPBACK = /^(::1|127\.|::ffff:127\.)/;
+const placeOf = (room, addr) => (!addr || LOOPBACK.test(addr) ? '' : createHash('sha256').update(`${room.code}|${addr}`).digest('base64url').slice(0, 16));
+
+export function createRoom(name, gameId, addr = '') {
   gameOf(gameId);
   const who = text(name, 20, 'your name');
   let code;
   do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
   const room = { code, host: null, players: [], game: gameId, opts: defaults(gameId), run: 0, seats: [], g: null, notice: '', touched: Date.now() };
   const player = addPlayer(room, who);
+  player.place = placeOf(room, addr);
   room.host = player.id;
   rooms.set(code, room);
   return { room, player };
@@ -45,12 +50,18 @@ function addPlayer(room, name) {
 }
 export const getRoom = (code) => rooms.get(String(code).toUpperCase());
 export const playerBy = (room, token) => room.players.find((p) => !p.left && p.token === token);
-export function join(room, name) {
-  const who = text(name, 20, 'your name');
+export function join(room, name, addr = '') {
+  const who = text(name, 20, 'your name'), place = placeOf(room, addr);
+  if (place && gameOf(room.game).meta.onePerPlace && here(room).some((p) => p.place === place)) fail('Someone has already joined this game from your location. Open it on the device and browser you joined with.');
   if (here(room).length >= MAX_PLAYERS) fail(`This room is full (${MAX_PLAYERS} players).`);
   if (room.players.some((p) => p.name.toLowerCase() === who.toLowerCase())) fail('Someone here already has that name. Try another.');
   room.touched = Date.now();
-  return addPlayer(room, who);
+  const p = addPlayer(room, who);
+  p.place = place;
+  // Games that allow it seat latecomers straight away.
+  const m = games[room.game];
+  if (room.g && m.meta.late && m.joined?.(room.g, p.id)) room.seats.push(p.id);
+  return p;
 }
 export function connected(id) { online.set(id, (online.get(id) || 0) + 1); leftAt.delete(id); }
 export function disconnected(id) {

@@ -2,30 +2,34 @@ import { randomInt } from 'node:crypto';
 import { fail, shuffle, text, tally } from './util.js';
 
 export const meta = {
-  id: 'gifts', name: 'Secret Gift Swap', min: 3, time: '10 min, plus the gifts',
+  id: 'gifts', late: true, onePerPlace: true, name: 'Secret Gift Swap', min: 3, time: '10 min, plus the gifts',
   blurb: 'Suggest gifts in secret, vote for the best, then draw who gives what to whom.',
   rules: [
-    'The host sets one budget for everyone.',
-    'Everyone suggests up to 3 gifts within the budget. Nobody can see who suggested what.',
-    'Vote for up to 3 suggestions. They’re sorted by votes, and the top gifts make the final list, one per player. If there aren’t enough ideas, the most popular ones repeat.',
-    'From the final list, privately pick up to 3 gifts you’d like to get, and any you could give. You can add a note for whoever gives to you, like a size or “no chocolate”.',
+    'The host names the occasion, like Secret Santa, Diwali or a farewell, and sets one budget for everyone.',
+    'Everyone suggests up to 5 gifts within the budget. Nobody can see who suggested what.',
+    'Everyone must vote. You can vote for as many suggestions as there are people in the swap, which is also how many gifts make the final list, so you can back every gift you’d rank highly. Everyone sees the vote counts live, with the most popular gifts at the top, but never who voted for what. You can change your votes at any time until the draw, and so can anyone who joins late.',
+    'When the draw happens, the top gifts at that moment make the final list, one per player. Everyone gets a different gift, so the draw waits until there are at least as many ideas as players. You can keep suggesting gifts while you pick, up to 5 each in all.',
+    'Meanwhile, from the gifts, privately pick up to 3 gifts you’d like to get, and up to 3 you could give. You can add a note for whoever gives to you, like a size or “no chocolate”.',
     'The game matches everyone, fitting as many picks as it can. You see only the gift you’d be giving. Once everyone has answered, if anyone said no, it draws again without saying who. After 3 redraws, only the host can lock it.',
     'Once everyone agrees, the draw locks and you see the name of the person you’re giving to. Only you can see it. Nobody draws themselves.',
     'If the host has the Santa chat on, you can send anonymous messages to the person you’re giving to until the reveal, and they can reply to their Secret Santa. The host can turn it on or off at any time. With only 3 players, you can work out who your Santa is.',
+    'Latecomers can join until the reveal. Before the draw locks they’re added to it. After it locks they pick their gifts and are slotted in: they give a gift nobody else is giving yet, and one or two givers who haven’t started chatting are given new recipients (their gift stays the same) and are told so. If every giver has already chatted, the newcomer waits and isn’t in this swap.',
+    'One person per location: you can’t join the same swap twice from one network.',
     'After the gifts are handed over, the host can reveal all the pairs.',
   ],
   options: [
+    { key: 'occasion', label: 'Occasion', text: 40, def: 'Secret Santa' },
     { key: 'budget', label: 'Budget for each gift', text: 40, def: '₹500' },
     { key: 'date', label: 'Swap day (optional)', text: 40, def: '' },
     { key: 'chat', label: 'Anonymous Santa chat', values: [['on', 'On: givers and receivers can message'], ['off', 'Off']], def: 'on' },
   ],
 };
-const MAX = 3, REDRAWS = 3, CHAT = 30;
+const IDEAS = 5, MAX = 3, REDRAWS = 3, CHAT = 30;
 
 export function start(ids, opts) {
   return {
-    phase: 'ideas', n: 1, budget: opts.budget || meta.options[0].def, date: opts.date || '',
-    ideas: [], handed: {}, votes: {}, picks: {}, pool: [], agreed: {}, match: {}, redraws: 0, chat: {}, chatOn: opts.chat !== 'off',
+    phase: 'ideas', n: 1, occasion: (opts.occasion || '').trim() || 'Secret Santa', budget: opts.budget || '₹500', date: opts.date || '',
+    ideas: [], handed: {}, votes: {}, picks: {}, pool: [], agreed: {}, match: {}, redraws: 0, chat: {}, late: {}, moved: {}, waitlist: {}, chatOn: opts.chat !== 'off',
   };
 }
 const idList = (v, valid) => {
@@ -60,9 +64,69 @@ export function draw(ids, pool, picks) {
   }
   return Object.fromEntries(ids.map((id, i) => [id, { to: best.to[i], gift: best.gifts[i] }]));
 }
+/** Live totals only, never who voted for what. Most votes first; ties keep the shuffled order. */
+const ranked = (g) => {
+  const t = tally(Object.values(g.votes).flat());
+  return g.ideas.map((x) => ({ id: x.id, label: x.label, votes: t[x.id] || 0 })).sort((a, b) => b.votes - a.votes);
+};
+const late = (g) => g.late || {};
+/** Up to 5 ideas per person over the whole game; exact duplicates (ignoring case) are merged. */
+function addIdeas(g, id, raw) {
+  const list = (Array.isArray(raw) ? raw : []).filter((x) => typeof x === 'string' && x.trim()).map((x) => text(x, 80));
+  if (!list.length) fail('Suggest at least one gift.');
+  const used = (g.count ||= {})[id] || 0;
+  if (used + list.length > IDEAS) fail(`You can suggest up to ${IDEAS} gifts${used ? `, and you’ve suggested ${used}` : ''}.`);
+  g.count[id] = used + list.length;
+  // Ideas get their numbers when voting opens; ones added later get the next free number.
+  const next = () => (g.phase === 'ideas' ? 0 : Math.max(0, ...g.ideas.map((x) => x.id)) + 1);
+  for (const label of list) if (!g.ideas.some((x) => x.label.toLowerCase() === label.toLowerCase())) g.ideas.push({ id: next(), label });
+}
+/** Every member gets a different gift: add the most-voted unused idea to the list, preferring one the newcomer could give. */
+function extend(g, id) {
+  const spare = ranked(g).filter((x) => !g.pool.includes(x.id));
+  if (!spare.length) fail('Everyone gets a different gift, and every idea is taken. Suggest a new gift first.');
+  const pick = spare.find((x) => g.picks[id]?.give.includes(x.id)) ?? spare[0];
+  g.pool.push(pick.id);
+  return pick.id;
+}
+const ready = (g, ids) => ids.filter((i) => !late(g)[i]);
+/** Someone joined mid-game. Until voting closes they just play; after that they owe picks first. */
+export function joined(g, id) {
+  if (g.phase === 'end') return false;
+  if (['pick', 'ideas', 'vote'].includes(g.phase)) return true;
+  (g.late ||= {})[id] = true;
+  return true;
+}
+/**
+ * Slot a latecomer into a locked draw. Only givers with no chat yet are moved, so no recipient's thread
+ * changes. With two such givers A and C, A gives their gift to the newcomer, C gives theirs to A's old
+ * recipient, and the newcomer gives C's gift to C's old recipient: neither A nor C can tell the newcomer's pair.
+ * Returns false if nobody can be moved; the newcomer then waits.
+ */
+function splice(g, id) {
+  g.moved ||= {}; g.waitlist ||= {};
+  const p = g.picks[id];
+  const free = shuffle(Object.keys(g.match).filter((a) => !g.chat[a]?.length));
+  if (!free.length) return false;
+  const gift = extend(g, id); // a gift nobody else is giving
+  const fit = (a) => (p.want.includes(g.match[a].gift) ? 1 : 0);
+  free.sort((x, y) => fit(y) - fit(x));
+  const a = free[0], A = g.match[a];
+  const c = free.slice(1).find((x) => x !== A.to); // C takes A's old recipient, so it mustn't be C
+  if (c) {
+    const C = g.match[c];
+    g.match[id] = { to: C.to, gift };
+    g.match[c] = { to: A.to, gift: C.gift };
+    g.moved[c] = true;
+  } else g.match[id] = { to: A.to, gift };
+  g.match[a] = { to: id, gift: A.gift };
+  g.moved[a] = true;
+  return true;
+}
 function redraw(g, ids) {
+  ids = ready(g, ids);
   // The list was sized when voting closed; refit it to whoever is still here.
-  g.match = draw(ids, ids.map((_, i) => g.pool[i % g.pool.length]), g.picks);
+  g.match = draw(ids, g.pool.slice(0, ids.length), g.picks);
   g.drawnFor = [...ids];
   g.agreed = {}; // id -> true (yes) or false (asked for a new draw)
 }
@@ -70,27 +134,39 @@ function redraw(g, ids) {
 export function act(g, id, d, ids) {
   if (g.phase === 'ideas') {
     if (g.handed[id]) fail('You’ve already handed in your ideas.');
-    const list = (Array.isArray(d.ideas) ? d.ideas : []).slice(0, MAX).filter((x) => typeof x === 'string' && x.trim()).map((x) => text(x, 80));
-    if (!list.length) fail('Suggest at least one gift.');
-    for (const label of list) if (!g.ideas.some((x) => x.label.toLowerCase() === label.toLowerCase())) g.ideas.push({ id: 0, label });
+    addIdeas(g, id, d.ideas);
     g.handed[id] = true;
-  } else if (g.phase === 'vote') {
+  } else if ('ideas' in d && (g.phase === 'pick' || late(g)[id])) {
+    addIdeas(g, id, d.ideas);
+  } else if (g.phase === 'vote' || (g.phase === 'pick' && 'gifts' in d)) {
     const v = idList(d.gifts, g.ideas.map((x) => x.id));
-    if (v.length > MAX) fail('You can vote for up to 3 gifts.');
+    const most = ids.length; // one vote per gift on the final list
+    if (v.length > most) fail(`You can vote for up to ${most} gifts.`);
     g.votes[id] = v;
-  } else if (g.phase === 'pick') {
-    const want = idList(d.want, g.pool), give = idList(d.give, g.pool);
+  } else if (g.phase === 'pick' || late(g)[id]) {
+    if (g.phase === 'pick' && !g.votes[id]) fail('Vote first: voting is required.');
+    const valid = g.ideas.map((x) => x.id);
+    const want = idList(d.want, valid), give = idList(d.give, valid);
     if (want.length > MAX) fail('You can ask for up to 3 gifts.');
+    if (give.length > MAX) fail('You can offer up to 3 gifts.');
     const note = typeof d.note === 'string' ? d.note.replace(/\s+/g, ' ').trim().slice(0, 140) : '';
+    if (late(g)[id] && !ranked(g).some((x) => !g.pool.includes(x.id))) fail('Everyone gets a different gift, and every idea is taken. Suggest a new gift first.');
     g.picks[id] = { want, give, note };
+    if (late(g)[id]) {
+      delete g.late[id];
+      g.n++;
+      if (g.phase === 'agree') { extend(g, id); redraw(g, ids); } else if (!splice(g, id)) (g.waitlist ||= {})[id] = true;
+    }
   } else if (g.phase === 'agree') {
     // Answers are only acted on once everyone has answered, so the waiting list shows who has
     // answered and never who said no.
+    if (typeof d.ok !== 'boolean') fail('Voting is closed: the gifts are drawn.');
     if (id in g.agreed) fail('You’ve already answered.');
     if (d.ok !== true && g.redraws >= REDRAWS) fail('That’s the last draw. The host decides now.');
     g.agreed[id] = d.ok === true;
-    if (ids.every((i) => i in g.agreed) && ids.some((i) => !g.agreed[i])) { g.redraws++; g.n++; redraw(g, ids); }
+    if (ready(g, ids).every((i) => i in g.agreed) && ids.some((i) => !g.agreed[i])) { g.redraws++; g.n++; redraw(g, ids); }
   } else if (g.phase === 'done') {
+    if (g.waitlist?.[id]) fail('You’re not in the draw yet.');
     if (!chatOn(g)) fail('The host has turned the chat off.');
     // Anonymous notes between a giver and the person they give to; one thread per pair.
     const giver = d.to === 'giftee' ? id : d.to === 'santa' ? santaOf(g, id) : null;
@@ -110,6 +186,10 @@ export function flip(g, key) {
 const santaOf = (g, id) => Object.keys(g.match).find((k) => g.match[k].to === id);
 export function waiting(g, ids) {
   if (g.phase === 'agree') return ids.filter((i) => !(i in g.agreed));
+  if (g.phase === 'done') return null;
+  // Too few ideas for everyone to get a different one: the draw waits for more, so nobody counts as done.
+  if (g.phase === 'pick' && g.ideas.length < ids.length) return ids;
+  if (g.phase === 'pick') return ids.filter((i) => !g.picks[i] || !g.votes[i]);
   const key = { ideas: 'handed', vote: 'votes', pick: 'picks' }[g.phase];
   return key ? ids.filter((i) => !g[key][i]) : null;
 }
@@ -124,22 +204,35 @@ export function next(g, ids) {
     g.ideas = shuffle(g.ideas).map((x, i) => ({ id: i + 1, label: x.label }));
     g.phase = 'vote';
   } else if (g.phase === 'vote') {
-    const t = tally(Object.values(g.votes).flat());
-    g.ideas = shuffle(g.ideas).map((x) => ({ ...x, votes: t[x.id] || 0 })).sort((a, b) => b.votes - a.votes);
-    g.pool = g.ideas.slice(0, ids.length).map((x) => x.id);
+    g.ideas = shuffle(g.ideas); // tie order for the rest of the game
     g.phase = 'pick';
-  } else if (g.phase === 'pick') { redraw(g, ids); g.phase = 'agree'; }
+  } else if (g.phase === 'pick') {
+    // Votes stay open until now, so the final list is fixed only at the draw.
+    if (g.ideas.length < ids.length) fail(`Everyone gets a different gift, so you need at least ${ids.length} ideas. There are ${g.ideas.length}: add more first.`);
+    g.ideas = ranked(g); g.pool = g.ideas.slice(0, ids.length).map((x) => x.id);
+    redraw(g, ids); g.phase = 'agree';
+  }
   else if (g.phase === 'agree') g.phase = 'done';
   else if (g.phase === 'done') g.phase = 'end';
   g.n++;
 }
 export function view(g, id, ids, name) {
   const label = (i) => g.ideas.find((x) => x.id === i)?.label ?? '';
-  const m = g.match[id], v = { phase: g.phase, budget: g.budget, date: g.date, chatOn: chatOn(g) };
+  const m = g.match[id], v = { phase: g.phase, occasion: g.occasion || 'Secret Santa', budget: g.budget, date: g.date, chatOn: chatOn(g) };
   if (g.phase !== 'end') v.switches = [{ key: 'chat', on: chatOn(g), label: 'Santa chat' }];
   if (g.phase === 'ideas') v.done = !!g.handed[id];
-  if (g.phase === 'vote') { v.done = !!g.votes[id]; v.gifts = g.ideas; }
-  if (g.phase === 'pick') { v.done = !!g.picks[id]; v.gifts = g.pool.map((i) => g.ideas.find((x) => x.id === i)); }
+  if (g.phase === 'vote') {
+    v.done = !!g.votes[id]; v.mine = g.votes[id] || []; v.maxVotes = ids.length; v.gifts = ranked(g);
+  }
+  if (late(g)[id] && ['agree', 'done'].includes(g.phase)) {
+    return { ...v, phase: 'pick', late: true, done: false, gifts: ranked(g), spare: ranked(g).filter((x) => !g.pool.includes(x.id)).length, ideasLeft: IDEAS - (g.count?.[id] || 0) };
+  }
+  if (g.phase === 'done' && g.moved?.[id]) v.moved = true;
+  if (g.phase === 'done' && g.waitlist?.[id]) v.waitlist = true;
+  if (g.phase === 'pick') {
+    Object.assign(v, { ideasLeft: IDEAS - (g.count?.[id] || 0), need: Math.max(0, ids.length - g.ideas.length), done: !!g.picks[id], mine: g.votes[id] || [], maxVotes: ids.length, voted: !!g.votes[id], gifts: ranked(g), listSize: ids.length });
+    if (g.picks[id]) Object.assign(v, { want: g.picks[id].want, give: g.picks[id].give });
+  }
   if (g.phase === 'agree') { v.done = id in g.agreed; v.saidNo = g.agreed[id] === false; v.gift = m ? label(m.gift) : ''; v.redraws = g.redraws; v.canRedraw = g.redraws < REDRAWS; }
   if (g.phase === 'done') {
     const s = santaOf(g, id), mine = (giver) => (g.chat[giver] || []).map((x) => ({ me: x.santa === (giver === id), text: x.text }));

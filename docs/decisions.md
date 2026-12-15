@@ -20,6 +20,8 @@ Why things are the way they are. Add a new entry when you make a choice someone 
 | D-14 | 2026-12-14 | Gift draws aren't one big ring |
 | D-15 | 2026-12-14 | Story sheets go round in a random order |
 | D-16 | 2026-12-14 | The Santa chat switch hides messages but keeps them |
+| D-17 | 2026-12-14 | Online, it runs on a free cloud VM behind Caddy |
+| D-18 | 2026-12-14 | Rate limits are per address, generous, and kept in memory |
 
 ### D-01 Run on a server
 Secret gift pairs, lies and anonymous authors must not reach other players' browsers, where developer tools would show them. A server can send each player only their own view.
@@ -68,3 +70,15 @@ With a fixed rotation, the same person always wrote just before you, and lines b
 
 ### D-16 The Santa chat switch hides messages but keeps them
 The owner asked for the organiser to be able to turn the chat on and off. It's a game setting, and also a host button during the game, because a swap can run for days and the need may come up later. Turning it off hides the threads on the server (they aren't sent), rather than deleting them, so turning it back on loses nothing. Other games can offer mid-game switches by exporting `flip(g, key)` and listing them in `view().switches`.
+
+### D-17 Online, it runs on a free cloud VM behind Caddy
+The owner wanted it online with no yearly charge, and without the changing addresses of trycloudflare. The app needs one long-running process (rooms are in memory, the timer ticks every second, updates are long-lived streams) and a disk that keeps `rooms.json` for days. Serverless hosts can't do that without a rewrite. Free web-service tiers that sleep when idle (such as Render's) wipe their disk on restart, which would lose a gift swap. An "always free" VM (Oracle Cloud, or Google Cloud's e2-micro) keeps running and keeps its disk. Caddy adds HTTPS with no setup, and a free subdomain (DuckDNS) avoids buying a domain. Rooms stay on disk in plain text: the VM belongs to the owner, and the data folder is readable only by the app's own user. That risk is accepted rather than adding encryption whose key would sit on the same machine.
+
+### D-18 Rate limits are per address, generous, and kept in memory
+They're there to stop floods on a public server, not to police players, and a whole office may share one address, so each limit is far above what a team does. Fixed windows in a plain map are enough for one process (see the known limit in [roadmap.md](roadmap.md)). Forgetting the counts on restart is harmless.
+
+### D-19 Latecomers to a locked gift draw are spliced in, not redrawn
+Redrawing a locked swap would change everyone's recipient after they may have bought a gift. Instead one giver keeps their gift but gives it to the newcomer, and the newcomer takes over that giver's old recipient: at most two givers' recipients change, and no giver's gift does. Only givers who haven't chatted are moved, since an emptied thread would tell the recipient their Santa changed; if none is free, the newcomer waits. A 3-way move is used when possible so the moved giver can't infer the newcomer's pair.
+
+### D-20 One person per location uses a hashed address, and skips same-machine visits
+Asked for, to stop one person joining twice. Only a per-room salted hash is saved. Loopback is exempt so local testing works. People behind one office network or WSL port forwarding share an address and so only one of them can join: accepted, as the owner asked for it.

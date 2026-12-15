@@ -36,7 +36,7 @@ Asked for by name only, so all rules are decided.
 | G1 | Fixed amount per gift (default ₹500) | Asked for |
 | G2 | The team types gift ideas anonymously (up to 3 each) | Asked for |
 | G3 | Then a vote (up to 3 each), and gifts are sorted by the result | Asked for |
-| G4 | The final list is the top gifts, one per player; popular ones repeat if there are too few | Decided |
+| G4 | The final list is the top gifts, one per player; with too few ideas the draw waits for more (see G20) | Decided |
 | G5 | Each player privately picks what they want (up to 3) and what they can give | Asked for |
 | G6 | Gifts and people are matched at random, fitting picks where possible; nobody draws themselves | Asked for (picks), decided (matching) |
 | G7 | Everyone must agree before names are shown; a "no" redraws once everyone has answered, without saying who | Asked for |
@@ -46,6 +46,12 @@ Asked for by name only, so all rules are decided.
 | G11 | Each player can leave a note for their Secret Santa, such as a size | Decided |
 | G12 | Givers and receivers can message each other anonymously until the reveal | Decided |
 | G15 | The organiser (host) can turn the Santa chat on or off, as a setting and at any time during the game (14 December) | Asked for |
+| G16 | People can join a running swap until the reveal and pick what they'd like and could give; they're added to the draw, and the host sees them at the reveal (15 December) | Asked for |
+| G17 | One person per location (network address) can join a swap; the message says "location", never IP (15 December) | Asked for |
+| G18 | Up to 5 ideas each; the host sets how many votes each person has; live vote totals, most votes on top; votes can change until the draw, also by latecomers; then up to 3 to like and up to 3 to give (15 December) | Asked for |
+| G19 | The host names the occasion (default Secret Santa) (15 December) | Asked for |
+| G20 | Every member receives a different gift (15 December); this replaces "popular ones repeat" in G4 | Asked for |
+| G21 | Voting is required; each person may vote for up to as many gifts as there are players (the final list's size), replacing the host's fixed vote count from G18 (15 December) | Asked for |
 | G13 | At most 3 redraws, then the host decides | Decided |
 | G14 | The draw doesn't give away your Secret Santa (with 4 or more players; with 3 you can always work it out, and the game says so) | Decided |
 

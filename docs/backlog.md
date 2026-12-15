@@ -12,7 +12,6 @@ The single list of improvements. Pick from the top. When you finish an item, del
 | [B-04](#b-04) | Hosting so remote teammates can join | P1 | M |
 | [B-07](#b-07) | Scoreboard across games | P3 | M |
 | [B-08](#b-08) | Host's own content in every game | P2 | M |
-| [B-10](#b-10) | Rate limits and HTTPS before going public | P1 if public | M |
 | [B-11](#b-11) | Keep Story Gone Wrong short for big groups | P3 | M |
 | [B-13](#b-13) | Accessibility review | P2 | S |
 | [B-14](#b-14) | Playtest with 8 or more people | P1 | S |
@@ -31,7 +30,8 @@ The single list of improvements. Pick from the top. When you finish an item, del
 ### B-04
 **Hosting so remote teammates can join.** WSL plus `make share` only works on the same network.
 - Done when: there's a documented route that's been tried, such as an internal VM or a container; it has HTTPS; data survives a restart.
-- Needs: the owner's decision on where to host. See [roadmap.md](roadmap.md).
+- Chosen: a free cloud VM (Oracle Cloud Always Free, or Google Cloud e2-micro) with Caddy and a free DuckDNS subdomain. See [D-17](decisions.md). `tools/server-setup.sh` does the server side, and README.md has the steps.
+- Left to do: the owner creates the VM and the subdomain and runs the script; then play a game from outside the office network, restart the server, and check that the room is still there.
 
 ### B-07
 **Scoreboard across games.** Points carry over across games in the same room.
@@ -40,10 +40,6 @@ The single list of improvements. Pick from the top. When you finish an item, del
 ### B-08
 **The host's own content in every game.** Openers and twists in Story Gone Wrong, like the situations already in Excuse Awards.
 - Done when: the host can add content in the lobby, and it's used first; there's a length limit; [content-style.md](content-style.md) is followed for any new built-in content.
-
-### B-10
-**Rate limits and HTTPS before the site goes public.**
-- Done when: creating rooms, joining and taking actions are rate limited by IP; there's HTTPS (through a proxy is fine); rooms stop being kept on disk in plain text, or the risk is accepted and recorded in [decisions.md](decisions.md).
 
 ### B-11
 **Keep Story Gone Wrong short for big groups.**

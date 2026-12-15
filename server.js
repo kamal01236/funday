@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GameError } from './games/util.js';
 import * as R from './rooms.js';
+import * as L from './limits.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -13,6 +14,7 @@ const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, ''); // the ad
 const WSL = /microsoft/i.test(os.release()); // its own address can't be reached from other computers
 const DATA = process.env.DATA_DIR || path.join(ROOT, 'data');
 const SAVE = path.join(DATA, 'rooms.json');
+const TRUST_PROXY = process.env.TRUST_PROXY === '1'; // behind a proxy on this machine, such as Caddy
 
 // ---- saving: rooms survive a restart, so a gift draw isn't lost overnight
 if (fs.existsSync(SAVE)) {
@@ -31,18 +33,43 @@ const save = () => { saveTimer ??= setTimeout(() => { saveTimer = null; saveNow(
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); process.exit(0); });
 
 // ---- live updates
-const streams = new Map(); // code -> Set of { res, token }
+// Event streams, plus long polls for browsers behind a proxy that holds streams back (Cloudflare quick tunnels do).
+// A poll waits in the same list and is answered, then closed, by the next update.
+const streams = new Map(); // code -> Set of { res, token, poll? }
+const versions = new Map(); // code -> number that changes on every update, so a poll knows it missed one
+const version = (code) => versions.get(code) ?? 0;
 const send = (res, data) => res.write(`data: ${JSON.stringify(data)}\n\n`);
+function deliver(s, data, code) {
+  if (!s.poll) return send(s.res, data);
+  streams.get(code)?.delete(s);
+  json(s.res, 200, { v: version(code), data });
+}
 function broadcast(room) {
-  for (const s of streams.get(room.code) ?? []) {
+  versions.set(room.code, version(room.code) + 1);
+  for (const s of [...(streams.get(room.code) ?? [])]) {
     const p = R.rooms.has(room.code) && R.playerBy(room, s.token);
-    if (p) send(s.res, R.viewFor(room, p)); else { send(s.res, { gone: true }); s.res.end(); }
+    if (p) deliver(s, R.viewFor(room, p), room.code);
+    else if (s.poll) deliver(s, { gone: true }, room.code);
+    else { send(s.res, { gone: true }); s.res.end(); }
   }
 }
-setInterval(() => { for (const set of streams.values()) for (const s of set) s.res.write(': ping\n\n'); }, 25_000).unref();
-setInterval(() => { R.sweep(); save(); }, 3600_000).unref();
+setInterval(() => { for (const set of streams.values()) for (const s of set) if (!s.poll) s.res.write(': ping\n\n'); }, 25_000).unref();
+setInterval(() => { L.forget(); }, 600_000).unref();
+setInterval(() => { R.sweep(); for (const c of versions.keys()) if (!R.rooms.has(c)) versions.delete(c); save(); }, 3600_000).unref();
 setInterval(() => { const changed = R.tick(); for (const room of changed) broadcast(room); if (changed.length) save(); }, 1000).unref();
-function shout(room, data) { for (const s of streams.get(room.code) ?? []) send(s.res, data); }
+function shout(room, data) { for (const s of [...(streams.get(room.code) ?? [])]) deliver(s, data, room.code); }
+// A polling player counts as online from their first poll until a few seconds after their last one ends.
+const pollers = new Map(); // token -> { open: polls waiting, timer: marks them offline once none are }
+function polled(room, p, token) {
+  const q = pollers.get(token);
+  if (!q) { pollers.set(token, { open: 1, timer: null }); R.connected(p.id); broadcast(room); return; }
+  clearTimeout(q.timer); q.timer = null; q.open++;
+}
+function unpolled(room, p, token) {
+  const q = pollers.get(token);
+  if (!q || --q.open > 0) return;
+  q.timer = setTimeout(() => { pollers.delete(token); R.disconnected(p.id); if (R.rooms.has(room.code)) broadcast(room); }, 8000);
+}
 
 // ---- http
 /** This computer's address for teammates: skips dead links, and prefers real adapters over virtual ones. */
@@ -70,23 +97,30 @@ async function body(req) {
   return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
 }
 
+const TOO_MANY = 'Too many requests from your network. Wait a minute and try again.';
 async function route(req, res) {
   const url = new URL(req.url, 'http://x'), seg = url.pathname.split('/').filter(Boolean);
   if (seg[0] === 'api') {
+    const who = L.addressOf(req, TRUST_PROXY);
+    const limited = (rule) => !L.allow(rule, who);
+    if (req.method === 'POST' && limited('post')) return json(res, 429, { error: TOO_MANY });
     if (seg[1] === 'games' && req.method === 'GET') {
       const local = /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.host || ''), ip = lan();
       return json(res, 200, { games: R.catalogue, share: !local ? '' : PUBLIC_URL || (ip && !WSL ? `http://${ip}:${server.address().port}` : '') });
     }
     if (seg[1] !== 'rooms') return json(res, 404, { error: 'Not found.' });
     if (seg.length === 2 && req.method === 'POST') {
+      if (limited('create')) return json(res, 429, { error: 'Too many new rooms from your network. Try again later.' });
+      if (R.rooms.size >= L.MAX_ROOMS) return json(res, 503, { error: 'The server is full right now. Try again later.' });
       const d = await body(req);
-      const { room, player } = R.createRoom(d.name, d.game);
+      const { room, player } = R.createRoom(d.name, d.game, who);
       save();
       return json(res, 200, { code: room.code, token: player.token });
     }
     const room = R.getRoom(seg[2] ?? '');
     if (!room) return json(res, 404, { error: 'We can’t find a room with that code. Check it and try again.' });
     if (seg.length === 3 && req.method === 'GET') return json(res, 200, { code: room.code, game: room.game, playing: !!room.g });
+    if ((seg[3] === 'events' || seg[3] === 'poll') && req.method === 'GET' && limited('watch')) return json(res, 429, { error: TOO_MANY });
     if (seg[3] === 'events' && req.method === 'GET') {
       const token = url.searchParams.get('token'), p = R.playerBy(room, token);
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
@@ -101,10 +135,25 @@ async function route(req, res) {
       });
       return;
     }
+    if (seg[3] === 'poll' && req.method === 'GET') {
+      const token = url.searchParams.get('token'), p = R.playerBy(room, token);
+      if (!p) return json(res, 200, { v: 0, data: { gone: true } });
+      polled(room, p, token);
+      const s = { res, token, poll: true }, set = streams.get(room.code) ?? new Set();
+      if (url.searchParams.get('v') !== String(version(room.code))) deliver(s, R.viewFor(room, p), room.code); // first poll, or it missed an update
+      else {
+        streams.set(room.code, set); set.add(s);
+        const wait = setTimeout(() => deliver(s, R.viewFor(room, p), room.code), 20_000);
+        res.on('close', () => { clearTimeout(wait); set.delete(s); if (!set.size && streams.get(room.code) === set) streams.delete(room.code); });
+      }
+      res.on('close', () => unpolled(room, p, token));
+      return;
+    }
     if (req.method === 'POST') {
       const d = await body(req);
       if (seg[3] === 'join') {
-        const p = R.join(room, d.name);
+        if (limited('join')) return json(res, 429, { error: TOO_MANY });
+        const p = R.join(room, d.name, who);
         save(); broadcast(room);
         return json(res, 200, { code: room.code, token: p.token });
       }

@@ -69,6 +69,28 @@ The `Makefile` runs the app directly, or as a systemd user service with `make de
 
 WSL's own address can't be reached from other computers. `make share` forwards the port on Windows' network address to localhost, which WSL relays, and adds a firewall rule for the local subnet only. It saves the address in `.share.mk` so copied links use it.
 
+## Running online
+
+`tools/server-setup.sh <domain>` sets up a fresh Ubuntu 24.04 server, such as a free-tier Oracle Cloud or Google Cloud VM:
+
+- Node and Caddy come from Ubuntu's own packages.
+- The app runs as a system service under its own `funday` user. It listens on `127.0.0.1` only, keeps rooms in `/var/lib/funday` (readable by that user only), and can't write anywhere else.
+- Caddy serves the domain over HTTPS with free certificates and passes requests on to the app. Event streams go through it unbuffered.
+- `TRUST_PROXY=1` tells the server to take the visitor's address from the last `X-Forwarded-For` entry, which Caddy adds.
+
+A free subdomain (for example from DuckDNS) avoids paying for a domain. Running the script again after `git pull` updates the app.
+
+## Rate limits
+
+`limits.js` counts requests per visitor address in fixed windows, in memory only:
+
+- 30 new rooms an hour
+- 120 joins in 10 minutes
+- 600 actions a minute
+- 600 live-update connections or polls a minute
+
+There's also a cap of 5000 rooms on the server. Over a limit, the server answers 429 and the client retries as it does after any dropped connection. The limits are high because a whole office can share one address.
+
 ## Look and feel
 
 Fairground tickets on a plum night. Each game owns one ticket colour, used for its ticket, room edge and selected choices.

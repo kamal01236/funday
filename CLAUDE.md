@@ -24,8 +24,10 @@ No dependencies and no build step. Restart the server after changing server code
 ## Where things live
 - `server.js`: HTTP, live updates (server-sent events), saving to `data/rooms.json`
 - `rooms.js`: players, host powers, starting and advancing games
+- `limits.js`: rate limits per visitor address
 - `games/*.js`: one module per game; rules text and settings are in its `meta`
 - `Makefile`, `tools/wsl-share.ps1`: running in WSL
+- `tools/server-setup.sh`: putting it online on an Ubuntu cloud server with HTTPS
 - `tools/e2e.mjs`: the browser test
 - `public/app.js`: the whole client; `screens[game][phase]` renders each screen
 

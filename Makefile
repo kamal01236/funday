@@ -7,12 +7,13 @@ PUBLIC_URL ?=
 
 NODE    := $(shell command -v node)
 UNIT    := $(HOME)/.config/systemd/user/funday.service
+TUNNEL  := $(HOME)/.config/systemd/user/funday-tunnel.service
 CTL     := systemctl --user
 WIN_PS  := powershell.exe -NoProfile -Command
 export PORT HOST PUBLIC_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help check start test deploy stop restart status logs uninstall share unshare
+.PHONY: help check start test deploy stop restart status logs uninstall share unshare tunnel untunnel
 
 help: ## Show these commands
 	@grep -hE '^[a-z]+:.*##' $(firstword $(MAKEFILE_LIST)) | awk -F ':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
@@ -49,8 +50,8 @@ logs: ## Follow the background app's log
 	@journalctl --user -u funday -f
 
 uninstall: ## Remove the background app (saved rooms are kept)
-	@$(CTL) disable -q --now funday 2>/dev/null || true
-	@rm -f "$(UNIT)" && $(CTL) daemon-reload && echo "Removed."
+	@$(CTL) disable -q --now funday funday-tunnel 2>/dev/null || true
+	@rm -f "$(UNIT)" "$(TUNNEL)" .share.mk && $(CTL) daemon-reload && echo "Removed."
 
 share: ## Let teammates on your network join (asks for Windows admin)
 	@ip=$$($(WIN_PS) '(Get-NetIPConfiguration | Where-Object { $$_.IPv4DefaultGateway -and $$_.NetAdapter.Status -eq "Up" } | Select-Object -First 1).IPv4Address.IPAddress' | tr -d '\r'); \
@@ -64,3 +65,24 @@ unshare: ## Stop sharing on your network
 	@f=$$(wslpath -w tools/wsl-share.ps1); \
 	  $(WIN_PS) "\$$p = Start-Process powershell -Verb RunAs -Wait -PassThru -ArgumentList '-NoProfile -ExecutionPolicy Bypass -File \"$$f\" -Port $(PORT) -Off'; exit \$$p.ExitCode" || { echo "Sharing is still on."; exit 1; }; \
 	  rm -f .share.mk; echo "Sharing is off. Run 'make start' or 'make deploy' again."
+
+# A Cloudflare quick tunnel: a free https://….trycloudflare.com address, no account needed. The address changes
+# every time the tunnel starts, so it doesn't start with WSL: run `make tunnel` again for a new one.
+tunnel: check ## Let anyone with the link join over the internet (trycloudflare)
+	@CF=$$(command -v cloudflared) || { echo "cloudflared isn't installed. See https://developers.cloudflare.com/tunnel/downloads/"; exit 1; }; \
+	  mkdir -p "$(dir $(TUNNEL))"; \
+	  printf '%s\n' '[Unit]' 'Description=Fun Day quick tunnel' '[Service]' \
+	    "ExecStart=\"$$CF\" tunnel --no-autoupdate --url http://localhost:$(PORT)" > "$(TUNNEL)"; \
+	  $(CTL) daemon-reload && $(CTL) restart funday-tunnel; \
+	  id=$$($(CTL) show -p InvocationID --value funday-tunnel); url=; \
+	  for i in $$(seq 1 30); do url=$$(journalctl --user _SYSTEMD_INVOCATION_ID=$$id --no-pager -o cat | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | head -1); test -n "$$url" && break; sleep 1; done; \
+	  test -n "$$url" || { echo "Cloudflare didn't give an address. Here's the log:"; journalctl --user -u funday-tunnel -n 15 --no-pager; $(CTL) stop funday-tunnel; exit 1; }; \
+	  echo "PUBLIC_URL := $$url" > .share.mk; \
+	  $(MAKE) --no-print-directory deploy PUBLIC_URL=$$url || exit 1; \
+	  printf 'Waiting for %s to come online' "$$url"; \
+	  for i in $$(seq 1 60); do curl -fs "$$url/api/games" >/dev/null && { printf '\nAnyone can join at %s\nIt stays up while WSL runs. Run "make untunnel" to close it.\n' "$$url"; exit 0; }; printf .; sleep 2; done; \
+	  printf '\nThe tunnel is up but %s isn'"'"'t answering yet. Try it in a minute, or see: journalctl --user -u funday-tunnel\n' "$$url"
+
+untunnel: ## Close the internet link
+	@$(CTL) stop funday-tunnel 2>/dev/null; rm -f "$(TUNNEL)"; $(CTL) daemon-reload
+	@if grep -qs trycloudflare .share.mk; then rm -f .share.mk; $(CTL) -q is-active funday && $(MAKE) --no-print-directory deploy PUBLIC_URL= >/dev/null; fi; echo "The internet link is closed."

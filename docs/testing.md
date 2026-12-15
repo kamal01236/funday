@@ -16,6 +16,7 @@ Run both before calling a change done. Look at the e2e screenshots for any scree
 | Excuse Awards | The host's situations come first; anonymous ballot; no voting for yourself; points; award-by-award reveal; wild cards enforced; renamed awards |
 | Timer and reactions | A timeout moves on; a fresh clock for each timed step; none in untimed steps; a timeout that can't move on leaves it to the host; only known emoji, rate limited |
 | Rooms | Host-only actions; unknown actions; duplicate names; late joiners; double clicks; tokens never sent to others; everyone leaving |
+| Rate limits (`test/limits.test.js`) | Stopped after the limit and let in again next window; addresses and rules counted apart; forwarded addresses trusted only behind a proxy |
 
 ## What the e2e test also checks
 - Typing isn't lost when someone else's move updates your screen
