@@ -13,10 +13,10 @@ WIN_PS  := powershell.exe -NoProfile -Command
 export PORT HOST PUBLIC_URL
 
 .DEFAULT_GOAL := help
-.PHONY: help check start test deploy stop restart status logs uninstall share unshare tunnel untunnel
+.PHONY: help check start test deploy stop restart status logs uninstall share unshare tunnel untunnel fly fly-logs fly-status
 
 help: ## Show these commands
-	@grep -hE '^[a-z]+:.*##' $(firstword $(MAKEFILE_LIST)) | awk -F ':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
+	@grep -hE '^[a-z-]+:.*##' $(firstword $(MAKEFILE_LIST)) | awk -F ':.*## ' '{printf "  make %-10s %s\n", $$1, $$2}'
 
 check:
 	@test -n "$(NODE)" || { echo "Node isn't installed. Run: sudo apt install nodejs"; exit 1; }
@@ -86,3 +86,36 @@ tunnel: check ## Let anyone with the link join over the internet (trycloudflare)
 untunnel: ## Close the internet link
 	@$(CTL) stop funday-tunnel 2>/dev/null; rm -f "$(TUNNEL)"; $(CTL) daemon-reload
 	@if grep -qs trycloudflare .share.mk; then rm -f .share.mk; $(CTL) -q is-active funday && $(MAKE) --no-print-directory deploy PUBLIC_URL= >/dev/null; fi; echo "The internet link is closed."
+
+# Fly.io: always on at https://APP.fly.dev. Needs flyctl, signed in (`fly auth login`).
+# Rooms live in one server's memory, so it runs on exactly one machine that is never stopped, with a volume for rooms.json.
+# Settings come from fly.env (not in git); fly.toml is written from them on every run.
+-include fly.env
+FLY_APP    ?= funday
+FLY_REGION ?= iad
+FLY        := $(or $(shell command -v fly),$(shell command -v flyctl),$(HOME)/.fly/bin/flyctl)
+
+fly: ## Put it online on Fly.io (settings in fly.env)
+	@test -x "$(FLY)" || { echo "flyctl isn't installed. Run: curl -L https://fly.io/install.sh | sh"; exit 1; }
+	@"$(FLY)" auth whoami >/dev/null 2>&1 || { echo "Not signed in to Fly. Run: fly auth login"; exit 1; }
+	@printf '%s\n' 'app = "$(FLY_APP)"' 'primary_region = "$(FLY_REGION)"' '' \
+	  '[env]' '  PUBLIC_URL = "https://$(FLY_APP).fly.dev"' '' \
+	  '[http_service]' '  internal_port = 8080' '  force_https = true' '  auto_stop_machines = "off"' \
+	  '  auto_start_machines = true' '  min_machines_running = 1' '' \
+	  '[mounts]' '  source = "funday_data"' '  destination = "/data"' '' \
+	  '[[vm]]' '  memory = "256mb"' '  cpu_kind = "shared"' '  cpus = 1' > fly.toml
+	@"$(FLY)" status --app $(FLY_APP) >/dev/null 2>&1 || "$(FLY)" apps create $(FLY_APP)
+	@"$(FLY)" volumes list --app $(FLY_APP) 2>/dev/null | grep -q funday_data || \
+	  "$(FLY)" volumes create funday_data --size 1 --region $(FLY_REGION) --app $(FLY_APP) --yes
+	@"$(FLY)" deploy --app $(FLY_APP) --ha=false
+	@"$(FLY)" scale count 1 --app $(FLY_APP) --yes >/dev/null
+	@# Cost guards: only the free shared IPs, and only the one volume
+	@"$(FLY)" ips list --app $(FLY_APP) | grep -Eq 'v4.*dedicated' && echo "WARNING: a paid dedicated IPv4 is attached. Remove it with: fly ips release <address> --app $(FLY_APP)" || true
+	@test $$("$(FLY)" volumes list --app $(FLY_APP) | grep -c funday_data) -le 1 || echo "WARNING: more than one volume. Each is billed. See: fly volumes list --app $(FLY_APP)"
+	@echo "Fun Day is online at https://$(FLY_APP).fly.dev"
+
+fly-logs: ## Follow the Fly.io app's log
+	@"$(FLY)" logs --app $(FLY_APP)
+
+fly-status: ## Is the Fly.io app running?
+	@"$(FLY)" status --app $(FLY_APP)

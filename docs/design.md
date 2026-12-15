@@ -65,7 +65,7 @@ Each player is given a random receiver, anyone but themselves (not one big ring,
 
 ## Running in WSL
 
-The `Makefile` runs the app directly, or as a systemd user service with `make deploy`. `HOST`, `PORT` and `PUBLIC_URL` configure the server.
+The `Makefile` runs the app directly, or as a systemd user service with `make deploy`. `HOST`, `PORT` and `PUBLIC_URL` configure the server. `make fly` puts it on Fly.io instead: one always-on machine built from the `Dockerfile`, with rooms saved on a volume at `/data`.
 
 WSL's own address can't be reached from other computers. `make share` forwards the port on Windows' network address to localhost, which WSL relays, and adds a firewall rule for the local subnet only. It saves the address in `.share.mk` so copied links use it.
 

@@ -20,6 +20,8 @@ Open http://localhost:3000. Run `make` on its own to see every command:
 | `make stop`, `restart`, `status`, `logs` | Manage the background app |
 | `make uninstall` | Remove the background app |
 | `make share` / `make unshare` | Let teammates on your network join, or stop |
+| `make fly` | Put it online on Fly.io. App name and region come from `fly.env` (not in git), default `funday` in `iad`, the cheapest region |
+| `make fly-logs`, `fly-status` | Check the Fly.io app |
 | `make test` | Run the tests |
 
 Add `PORT=4000` to use another port, and use the same one for every command.

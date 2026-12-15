@@ -1,0 +1,10 @@
+data
+node_modules
+.git
+.claude
+.share.mk
+docs
+test
+tools
+Makefile
+fly.toml

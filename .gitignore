@@ -1,5 +1,7 @@
 node_modules/
 data/
 .share.mk
+fly.env
+fly.toml
 CLAUDE.local.md
 .claude/settings.local.json
