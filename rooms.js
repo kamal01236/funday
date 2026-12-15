@@ -51,22 +51,16 @@ function addPlayer(room, name) {
 export const getRoom = (code) => rooms.get(String(code).toUpperCase());
 export const playerBy = (room, token) => room.players.find((p) => !p.left && p.token === token);
 export function join(room, name, addr = '') {
-  const who = text(name, 20, 'your name');
-
-  if (here(room).length >= MAX_PLAYERS)
-    fail(`This room is full (${MAX_PLAYERS} players).`);
-
-  if (room.players.some((p) => p.name.toLowerCase() === who.toLowerCase()))
-    fail('Someone here already has that name. Try another.');
-
+  const who = text(name, 20, 'your name'), place = placeOf(room, addr);
+  if (place && gameOf(room.game).meta.onePerPlace && here(room).some((p) => p.place === place)) fail('Someone has already joined this game from your location. Open it on the device and browser you joined with.');
+  if (here(room).length >= MAX_PLAYERS) fail(`This room is full (${MAX_PLAYERS} players).`);
+  if (room.players.some((p) => p.name.toLowerCase() === who.toLowerCase())) fail('Someone here already has that name. Try another.');
   room.touched = Date.now();
   const p = addPlayer(room, who);
-  p.place = '';
-
+  p.place = place;
+  // Games that allow it seat latecomers straight away.
   const m = games[room.game];
-  if (room.g && m.meta.late && m.joined?.(room.g, p.id))
-    room.seats.push(p.id);
-
+  if (room.g && m.meta.late && m.joined?.(room.g, p.id)) room.seats.push(p.id);
   return p;
 }
 export function connected(id) { online.set(id, (online.get(id) || 0) + 1); leftAt.delete(id); }

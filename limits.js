@@ -24,10 +24,29 @@ export function allow(rule, address, now = Date.now()) {
 export function forget(now = Date.now()) { for (const [k, c] of counts) if (now >= c.until) counts.delete(k); }
 
 /**
- * The visitor's address. Behind a proxy on the same machine (TRUST_PROXY=1), it's the last X-Forwarded-For entry,
- * the one the proxy added; earlier entries come from the visitor and could be made up.
+ * Get visitor IP address on Fly.io.
  */
 export function addressOf(req, trustProxy) {
-  const fwd = trustProxy && String(req.headers['x-forwarded-for'] || '').split(',').map((s) => s.trim()).filter(Boolean).pop();
-  return fwd || req.socket.remoteAddress || '';
+  // Fly.io supplies the original client IP.
+  const flyIp = req.headers['fly-client-ip'];
+
+  if (flyIp) {
+    return String(flyIp).trim();
+  }
+
+  // Fallback for other trusted reverse proxies.
+  if (trustProxy) {
+    const forwarded = String(
+      req.headers['x-forwarded-for'] || ''
+    )
+      .split(',')
+      .map(s => s.trim())
+      .filter(Boolean);
+
+    if (forwarded.length) {
+      return forwarded[0];
+    }
+  }
+
+  return req.socket.remoteAddress || '';
 }
