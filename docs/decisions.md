@@ -22,6 +22,7 @@ Why things are the way they are. Add a new entry when you make a choice someone 
 | D-16 | 2026-12-14 | The Santa chat switch hides messages but keeps them |
 | D-17 | 2026-12-14 | Online, it runs on a free cloud VM behind Caddy |
 | D-18 | 2026-12-14 | Rate limits are per address, generous, and kept in memory |
+| D-21 | 2026-12-15 | On Fly.io the visitor's address comes from `Fly-Client-IP` |
 
 ### D-01 Run on a server
 Secret gift pairs, lies and anonymous authors must not reach other players' browsers, where developer tools would show them. A server can send each player only their own view.
@@ -82,3 +83,6 @@ Redrawing a locked swap would change everyone's recipient after they may have bo
 
 ### D-20 One person per location uses a hashed address, and skips same-machine visits
 Asked for, to stop one person joining twice. Only a per-room salted hash is saved. Loopback is exempt so local testing works. People behind one office network or WSL port forwarding share an address and so only one of them can join: accepted, as the owner asked for it.
+
+### D-21 On Fly.io the visitor's address comes from `Fly-Client-IP`
+Once deployed on Fly.io, every request reached the app from Fly's proxy, so all visitors shared one address. One person per location then let only the first player into a gift swap, which looked like everyone in India being blocked, and all visitors shared one set of rate limits. Fly's proxy sets `Fly-Client-IP` to the real visitor, so the server uses that header first. Behind another proxy (`TRUST_PROXY=1`) it takes the first `X-Forwarded-For` entry. Both headers are trusted as sent: on a host that isn't behind Fly's proxy, a visitor could set them to dodge the limits. Accepted for a team party game.

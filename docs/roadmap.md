@@ -1,11 +1,11 @@
 # Status and next steps
 
-Last updated 14 December 2026 (hosting online).
+Last updated 15 December 2026 (visitor address on Fly.io).
 
 ## Done
 - Four games, playable from start to finish
 - Rooms: code and link, host controls, late joiners, reconnecting, host takeover, saving across restarts
-- Secret Gift Swap: latecomers can join until the reveal and are added to the draw; one person per location
+- Secret Gift Swap: latecomers can join until the reveal and are added to the draw; one person per location (fixed on Fly.io, where everyone had looked like one location)
 - Secret Gift Swap: 5 ideas each, host-set vote count, live vote totals open until the draw, up to 3 to give
 - Secret Gift Swap: every member receives a different gift; ideas can be added while picking
 - Secret Gift Swap: voting required, votes up to the number of players
@@ -36,6 +36,7 @@ Last updated 14 December 2026 (hosting online).
 - **One server process.** Rooms are in its memory, so it can't be spread across several.
 - **Anyone who finds the address can create rooms.** Rate limits stop floods, not visitors.
 - **Lost browser data means a lost seat**, including that player's Secret Santa match.
+- **Address headers are trusted as sent.** `Fly-Client-IP` and `X-Forwarded-For` can be faked where no proxy overwrites them, to get round rate limits or one person per location (D-21).
 - **WSL may shut down when idle.** Keep a WSL terminal open while playing.
 
 ## To decide

@@ -76,7 +76,9 @@ WSL's own address can't be reached from other computers. `make share` forwards t
 - Node and Caddy come from Ubuntu's own packages.
 - The app runs as a system service under its own `funday` user. It listens on `127.0.0.1` only, keeps rooms in `/var/lib/funday` (readable by that user only), and can't write anywhere else.
 - Caddy serves the domain over HTTPS with free certificates and passes requests on to the app. Event streams go through it unbuffered.
-- `TRUST_PROXY=1` tells the server to take the visitor's address from the last `X-Forwarded-For` entry, which Caddy adds.
+- `TRUST_PROXY=1` tells the server to take the visitor's address from the first `X-Forwarded-For` entry.
+
+The visitor's address (`addressOf` in `limits.js`, used for rate limits and one person per location) is, in order: the `Fly-Client-IP` header when present (Fly.io's proxy sets it to the real visitor), else the first `X-Forwarded-For` entry when `TRUST_PROXY=1`, else the connection's own address. On Fly.io every connection comes from Fly's proxy, so without that header all visitors looked like one address (see D-21).
 
 A free subdomain (for example from DuckDNS) avoids paying for a domain. Running the script again after `git pull` updates the app.
 
