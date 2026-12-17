@@ -1,14 +1,14 @@
 // Limits on how often one address may create rooms, join and act, so a public server can't be flooded.
 // Counts are per fixed window, kept in memory only: a restart forgets them, which is harmless.
-// A whole office may share one address, so limits are set far above what a real team does.
+// A whole office may share one address, so limits stay well above what a real team does, but low enough to keep a small Fly.io machine cheap.
 
 export const RULES = {
-  create: { max: 30, ms: 3600_000 }, // new rooms an hour
-  join: { max: 120, ms: 600_000 }, // joins in 10 minutes
-  post: { max: 600, ms: 60_000 }, // all clicks and messages a minute
-  watch: { max: 600, ms: 60_000 }, // live-update connections and polls a minute
+  create: { max: 10, ms: 3600_000 }, // new rooms an hour
+  join: { max: 40, ms: 600_000 }, // joins in 10 minutes
+  post: { max: 240, ms: 60_000 }, // all clicks and messages a minute
+  watch: { max: 240, ms: 60_000 }, // live-update connections and polls a minute
 };
-export const MAX_ROOMS = 5000; // across the whole server
+export const MAX_ROOMS = 500; // across the whole server
 
 const counts = new Map(); // `${rule}|${address}` -> { n, until }
 

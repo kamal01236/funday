@@ -65,7 +65,7 @@ Each player is given a random receiver, anyone but themselves (not one big ring,
 
 ## Running in WSL
 
-The `Makefile` runs the app directly, or as a systemd user service with `make deploy`. `HOST`, `PORT` and `PUBLIC_URL` configure the server. `make fly` puts it on Fly.io instead: one always-on machine built from the `Dockerfile`, with rooms saved on a volume at `/data`.
+The `Makefile` runs the app directly, or as a systemd user service with `make deploy`. `HOST`, `PORT` and `PUBLIC_URL` configure the server. `make fly` puts it on Fly.io instead: one machine at most (`--ha=false`, scaled to 1), built from the `Dockerfile`, which Fly stops when no one is connected and starts again on the next visit (a few seconds). Each address is limited to 10 new rooms an hour, 40 joins in 10 minutes and 240 actions or live-update requests a minute; the server holds at most 500 rooms, with rooms saved on a volume at `/data`.
 
 WSL's own address can't be reached from other computers. `make share` forwards the port on Windows' network address to localhost, which WSL relays, and adds a firewall rule for the local subnet only. It saves the address in `.share.mk` so copied links use it.
 

@@ -100,8 +100,9 @@ fly: ## Put it online on Fly.io (settings in fly.env)
 	@"$(FLY)" auth whoami >/dev/null 2>&1 || { echo "Not signed in to Fly. Run: fly auth login"; exit 1; }
 	@printf '%s\n' 'app = "$(FLY_APP)"' 'primary_region = "$(FLY_REGION)"' '' \
 	  '[env]' '  PUBLIC_URL = "https://$(FLY_APP).fly.dev"' '' \
-	  '[http_service]' '  internal_port = 8080' '  force_https = true' '  auto_stop_machines = "off"' \
-	  '  auto_start_machines = true' '  min_machines_running = 1' '' \
+	  '[http_service]' '  internal_port = 8080' '  force_https = true' '  auto_stop_machines = "stop"' \
+	  '  auto_start_machines = true' '  min_machines_running = 0' '' \
+	  '[http_service.concurrency]' '  type = "connections"' '  soft_limit = 150' '  hard_limit = 200' '' \
 	  '[mounts]' '  source = "funday_data"' '  destination = "/data"' '' \
 	  '[[vm]]' '  memory = "256mb"' '  cpu_kind = "shared"' '  cpus = 1' > fly.toml
 	@"$(FLY)" status --app $(FLY_APP) >/dev/null 2>&1 || "$(FLY)" apps create $(FLY_APP)

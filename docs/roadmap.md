@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 15 December 2026 (visitor address on Fly.io).
+Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 
 ## Done
 - Four games, playable from start to finish
@@ -38,6 +38,7 @@ Last updated 15 December 2026 (visitor address on Fly.io).
 - **Lost browser data means a lost seat**, including that player's Secret Santa match.
 - **Address headers are trusted as sent.** `Fly-Client-IP` and `X-Forwarded-For` can be faked where no proxy overwrites them, to get round rate limits or one person per location (D-21).
 - **WSL may shut down when idle.** Keep a WSL terminal open while playing.
+- **Fly.io sleeps when idle.** The machine stops once nobody is connected, so the first visit after a quiet spell waits a few seconds while it starts. Rooms survive on the volume. Limits per address: 10 new rooms an hour, 40 joins per 10 minutes, 240 actions a minute; 500 rooms in all.
 
 ## To decide
 - Secret Gift Swap: agree before or after names are shown? (See the open question in [requirements.md](requirements.md).)
