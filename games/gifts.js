@@ -59,7 +59,8 @@ export function draw(ids, pool, picks, prev = {}) {
     for (let k = 0; k < 400; k++) {
       const a = k % 2 ? to : gifts, i = randomInt(a.length), j = randomInt(a.length);
       [a[i], a[j]] = [a[j], a[i]];
-      const t = a === to && (a[i] === ids[i] || a[j] === ids[j]) ? -1 : score(to, gifts);
+      // Never accept giving someone themselves. (It once scored -1, which beat the -1000s of a redraw, so a redraw could draw you yourself.)
+      const t = a === to && (a[i] === ids[i] || a[j] === ids[j]) ? -Infinity : score(to, gifts);
       if (t >= s) s = t; else [a[i], a[j]] = [a[j], a[i]];
     }
     if (!best || s > best.s) best = { s, to, gifts };

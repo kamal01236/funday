@@ -127,6 +127,15 @@ test('gifts: everyone gets a different gift; the draw waits for enough ideas; a 
   assert.deepEqual([...to].sort(), ['P0', 'P1', 'P2']);
 });
 
+test('gifts: a redraw never draws anyone themselves', () => {
+  const ids = ['a', 'b', 'c', 'd', 'e'], picks = Object.fromEntries(ids.map((id, i) => [id, { want: [i + 1], give: [((i + 1) % 5) + 1] }]));
+  for (let r = 0; r < 200; r++) {
+    const first = draw(ids, [1, 2, 3, 4, 5], picks);
+    const again = draw(ids, [1, 2, 3, 4, 5], picks, first);
+    for (const id of ids) assert.notEqual(again[id].to, id);
+  }
+});
+
 test('gifts: nobody draws themselves at any size, and compatible picks are honoured', () => {
   for (let n = 2; n <= 30; n++) {
     const ids = Array.from({ length: n }, (_, i) => 'p' + i);

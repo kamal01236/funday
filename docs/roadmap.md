@@ -28,6 +28,7 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - Optional Google AdSense side rails on wide screens (D-22), and test-then-deploy to Fly.io from GitHub Actions (D-23)
 - Room experience (18 December 2026): the lobby shows who's here as avatars and the games as small tickets (the host picks; others tap ♥ to say what they'd like); every game opens with a rules screen and "I'm ready" (D-24); the results end with "What's next?": play again or pick the next ticket
 - The host can run a game without playing in it (`meta.hostSitsOut`, used by Host Quiz; was B-22, D-26); settings that hold answers reach only the host (D-25)
+- Secret Gift Swap: a redraw could give someone themselves, about 1 in 8 times with 5 players. This was the test that failed now and then; fixed, with a test of 200 redraws (18 December 2026)
 
 ## Not tested yet
 - The seven new games with a real group, and drawing with a finger on real phones (the browser test draws with simulated pointer events)
@@ -39,7 +40,6 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - The new features with a real group: is the timer the right length? Do reactions distract?
 
 ## Known limits
-- The "gifts: anonymous from start to finish" test fails now and then (random draws), which can fail a deploy; rerun it from the Actions tab
 - **One server process.** Rooms are in its memory, so it can't be spread across several.
 - **Anyone who finds the address can create rooms.** Rate limits stop floods, not visitors.
 - **Lost browser data means a lost seat**, including that player's Secret Santa match.
