@@ -1,0 +1,26 @@
+app = "funday"
+primary_region = "iad"
+
+[env]
+  PUBLIC_URL = "https://funday.fly.dev"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+[http_service.concurrency]
+  type = "connections"
+  soft_limit = 150
+  hard_limit = 200
+
+[mounts]
+  source = "funday_data"
+  destination = "/data"
+
+[[vm]]
+  memory = "256mb"
+  cpu_kind = "shared"
+  cpus = 1

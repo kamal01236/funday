@@ -70,6 +70,7 @@ function askName({ title, text, button, game, submit, cancel }) {
     try {
       const r = await submit(name);
       ok = true; store.set('name', name); store.set(r.code, r.token); d.close();
+      if (window.fundayAds) return location.assign(`/${r.code}`); // full load drops the ad script (D-22)
       history.pushState({}, '', `/${r.code}`); enter(r.code, r.token);
     } catch (err) { $('.err', d).textContent = err.message; go.disabled = false; }
   });
@@ -433,7 +434,7 @@ document.addEventListener('submit', async (e) => {
   const val = (id) => $(`#${id}`, f)?.value ?? '';
   if (kind === 'find') {
     const c = val('code').trim().toUpperCase();
-    try { await api(`/rooms/${encodeURIComponent(c)}`); history.pushState({}, '', `/${c}`); open(); } catch (err) { toast(err.message); }
+    try { await api(`/rooms/${encodeURIComponent(c)}`); if (window.fundayAds) return location.assign(`/${c}`); history.pushState({}, '', `/${c}`); open(); } catch (err) { toast(err.message); }
     return;
   }
   const btn = $('.main', f);

@@ -44,7 +44,7 @@ export function addressOf(req, trustProxy) {
       .filter(Boolean);
 
     if (forwarded.length) {
-      return forwarded[0];
+      return forwarded[forwarded.length - 1]; // the entry our proxy added; earlier ones the visitor can fake
     }
   }
 

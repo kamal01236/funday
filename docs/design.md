@@ -82,6 +82,10 @@ The visitor's address (`addressOf` in `limits.js`, used for rate limits and one 
 
 A free subdomain (for example from DuckDNS) avoids paying for a domain. Running the script again after `git pull` updates the app.
 
+### Ads and deploys
+Ads: set `fly secrets set ADSENSE_CLIENT=ca-pub-… ADSENSE_SLOT_LEFT=… ADSENSE_SLOT_RIGHT=…` (see D-22). `public/ads.js` adds the rails; the server adds the meta tags, the looser policy and `/ads.txt`.
+Deploys: `.github/workflows/deploy.yml` tests and deploys every push to `main`, or by hand from the Actions tab (see D-23). Add the token from `fly tokens create deploy -a funday` as the `FLY_API_TOKEN` repository secret.
+
 ## Rate limits
 
 `limits.js` counts requests per visitor address in fixed windows, in memory only:

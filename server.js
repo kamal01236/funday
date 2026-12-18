@@ -83,6 +83,21 @@ const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
 };
+// Google AdSense side rails: off unless ADSENSE_CLIENT (ca-pub-…) is set. See docs/decisions.md.
+const ADS = /^ca-pub-\d{10,20}$/.test(process.env.ADSENSE_CLIENT || '') ? {
+  client: process.env.ADSENSE_CLIENT,
+  left: (process.env.ADSENSE_SLOT_LEFT || '').replace(/\D/g, ''),
+  right: (process.env.ADSENSE_SLOT_RIGHT || '').replace(/\D/g, ''),
+} : null;
+const G = 'https://*.google.com https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google';
+const AD_HEADERS = ADS && {
+  ...HEADERS,
+  'Content-Security-Policy': `default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com ${G} https://*.gstatic.com; ` +
+    `img-src 'self' data: https:; frame-src ${G}; connect-src 'self' ${G}; style-src 'self' 'unsafe-inline'; ` +
+    `base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+const adsMeta = ADS ? `<meta name="ads-client" content="${ADS.client}"><meta name="ads-slots" content="${ADS.left},${ADS.right}">` : '';
 const FILES = new Map(fs.readdirSync(path.join(ROOT, 'public')).map((f) => [`/${f}`, path.join(ROOT, 'public', f)]));
 const json = (res, status, data) => {
   res.writeHead(status, { ...HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -171,7 +186,15 @@ async function route(req, res) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return json(res, 405, { error: 'Not allowed.' });
   const page = seg.length === 0 || (seg.length === 1 && !seg[0].includes('.'));
   const file = FILES.get(url.pathname) ?? (page ? FILES.get('/index.html') : null);
+  if (ADS && url.pathname === '/ads.txt') {
+    res.writeHead(200, { ...HEADERS, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'max-age=86400' });
+    return res.end(`google.com, ${ADS.client.replace('ca-', '')}, DIRECT, f08c47fec0942fa0\n`);
+  }
   if (!file) return json(res, 404, { error: 'Not found.' });
+  if (ADS && file === FILES.get('/index.html')) {
+    res.writeHead(200, { ...AD_HEADERS, 'Content-Type': TYPES['.html'], 'Cache-Control': 'no-cache' });
+    return res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(file, 'utf8').replace('</head>', `  ${adsMeta}\n</head>`));
+  }
   res.writeHead(200, { ...HEADERS, 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-cache' });
   res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(file));
 }

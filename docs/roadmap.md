@@ -25,6 +25,8 @@ Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 - Docs for carrying on: game sheets, backlog, decisions, testing, playtest and writing guides; Claude skills and a secrecy-review agent
 - Gift swap: the reveal shows all pairs to the host only; other players see just their own pair (15 December 2026)
 
+- Optional Google AdSense side rails on wide screens (D-22), and test-then-deploy to Fly.io from GitHub Actions (D-23)
+
 ## Not tested yet
 - `make share`, which needs Windows admin, and joining from a second computer
 - `tools/server-setup.sh` on a real cloud server
@@ -33,6 +35,7 @@ Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 - The new features with a real group: is the timer the right length? Do reactions distract?
 
 ## Known limits
+- The "gifts: anonymous from start to finish" test fails now and then (random draws), which can fail a deploy; rerun it from the Actions tab
 - **One server process.** Rooms are in its memory, so it can't be spread across several.
 - **Anyone who finds the address can create rooms.** Rate limits stop floods, not visitors.
 - **Lost browser data means a lost seat**, including that player's Secret Santa match.
