@@ -26,7 +26,8 @@ const nameIn = (room) => (id) => find(room, id)?.name ?? 'Someone';
 const here = (room) => room.players.filter((p) => !p.left);
 const active = (room) => room.seats.filter((id) => here(room).some((p) => p.id === id));
 const isOver = (room) => ['done', 'end'].includes(room.g?.phase);
-const stepOf = (room) => `${room.run}.${room.g?.n ?? 0}`;
+// While everyone reads the rules (room.intro), the step is `<run>.ready`, so a click from that screen can't move the game itself.
+const stepOf = (room) => `${room.run}.${room.intro ? 'ready' : room.g?.n ?? 0}`;
 
 /** A one-way fingerprint of the visitor's network, so the address itself is never saved. Same-machine visits don't count. */
 const LOOPBACK = /^(::1|127\.|::ffff:127\.)/;
@@ -37,7 +38,7 @@ export function createRoom(name, gameId, addr = '') {
   const who = text(name, 20, 'your name');
   let code;
   do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-  const room = { code, host: null, players: [], game: gameId, opts: defaults(gameId), run: 0, seats: [], g: null, notice: '', touched: Date.now() };
+  const room = { code, host: null, players: [], game: gameId, opts: defaults(gameId), run: 0, seats: [], g: null, notice: '', touched: Date.now(), played: [], wish: {} };
   const player = addPlayer(room, who);
   player.place = placeOf(room, addr);
   room.host = player.id;
@@ -77,7 +78,7 @@ function arm(room) {
   if (room.armed === step) return;
   room.armed = step;
   const factor = room.g && games[room.game].meta.timed?.[room.g.phase], secs = +(room.opts.timer || 0);
-  const live = factor && secs && games[room.game].waiting(room.g, active(room))?.length;
+  const live = !room.intro && factor && secs && games[room.game].waiting(room.g, active(room))?.length;
   room.deadline = live ? Date.now() + secs * factor * 1000 : null;
 }
 /** Rooms whose timer has run out move on as if the host pressed continue. Returns the rooms that changed. */
@@ -101,13 +102,17 @@ export function react(room, player, emoji) {
 }
 
 function toLobby(room, notice = '') {
-  room.g = null; room.seats = []; room.notice = notice; room.run++;
+  room.g = null; room.seats = []; room.notice = notice; room.run++; room.intro = false; room.ready = [];
   room.players = room.players.filter((p) => !p.left);
 }
 /** Keep moving while nobody is left to wait for. */
 function settle(room) {
   if (!room.g) return;
   if (active(room).length < 2 && !isOver(room)) return toLobby(room, 'Too many people left, so the game ended.');
+  if (room.intro) {
+    if (!active(room).every((id) => room.ready.includes(id))) return;
+    room.intro = false; // everyone has read the rules
+  }
   const m = games[room.game];
   while (m.waiting(room.g, active(room))?.length === 0) m.next(room.g, active(room));
 }
@@ -122,9 +127,11 @@ function remove(room, id) {
 
 const hostOnly = {
   game(room, d) {
-    if (room.g) fail('Finish this game first.');
     gameOf(d.game);
-    room.game = d.game; room.opts = defaults(d.game); room.notice = '';
+    if (room.g && room.g.phase !== 'end') fail('Finish this game first.');
+    if (room.g) toLobby(room); // picked from the results screen
+    if (room.game !== d.game) { room.game = d.game; room.opts = defaults(d.game); } // the same ticket again keeps its settings
+    room.notice = '';
   },
   option(room, d) {
     if (room.g) fail('Finish this game first.');
@@ -133,15 +140,20 @@ const hostOnly = {
     if (o.values && !o.values.some(([k]) => k === v)) fail('Unknown setting.');
     room.opts[o.key] = o.values ? v : v.slice(0, o.text);
   },
-  start(room) {
-    if (room.g) fail('The game has already started.');
+  start(room, d) {
+    if (d.step && d.step !== stepOf(room)) return; // double click
+    if (room.g && room.g.phase !== 'end') fail('The game has already started.');
     const m = gameOf(room.game), ids = here(room).map((p) => p.id);
     if (ids.length < m.meta.min) fail(`You need at least ${m.meta.min} players.`);
-    room.seats = ids; room.run++; room.notice = '';
+    if (room.g) toLobby(room); // "Play again" from the results screen
+    room.seats = ids; room.run++; room.notice = ''; room.wish = {};
+    room.played = [...new Set([...(room.played ?? []), room.game])];
     room.g = m.start([...ids], room.opts);
+    room.intro = true; room.ready = []; // everyone reads the rules first
   },
   next(room, d) {
     if (!room.g || room.g.phase === 'end' || d.step !== stepOf(room)) return; // stale or double click
+    if (room.intro) { room.intro = false; return settle(room); } // start without waiting for everyone
     games[room.game].next(room.g, active(room));
     settle(room);
   },
@@ -166,8 +178,21 @@ const hostOnly = {
   kick(room, d) { if (d.id === room.host) fail('You can’t remove yourself.'); remove(room, d.id); },
 };
 const anyone = {
+  ready(room, d, p) {
+    if (!room.intro || d.step !== stepOf(room)) return; // the game has already begun
+    if (!active(room).includes(p.id)) fail('You’ll be in the next game.');
+    if (!room.ready.includes(p.id)) room.ready.push(p.id);
+    settle(room);
+  },
+  wish(room, d, p) {
+    gameOf(d.game);
+    if (room.g && room.g.phase !== 'end') fail('Finish this game first.');
+    room.wish ??= {};
+    if (room.wish[p.id] === d.game) delete room.wish[p.id]; else room.wish[p.id] = d.game;
+  },
   act(room, d, p) {
     if (!room.g) fail('The game hasn’t started.');
+    if (room.intro) fail('The game starts once everyone is ready.');
     if (!active(room).includes(p.id)) fail('You’ll be in the next game.');
     if (d.step !== stepOf(room)) fail('The game has moved on.');
     games[room.game].act(room.g, p.id, d.data && typeof d.data === 'object' ? d.data : {}, active(room));
@@ -193,13 +218,13 @@ export function perform(room, player, d) {
 /** Everything one player is allowed to see. */
 export function viewFor(room, me) {
   const m = games[room.game], ids = active(room);
-  const wait = room.g ? m.waiting(room.g, ids) : null;
+  const wait = !room.g ? null : room.intro ? ids.filter((id) => !room.ready.includes(id)) : m.waiting(room.g, ids);
   return {
     code: room.code, game: room.game, opts: room.opts, notice: room.notice, step: stepOf(room), playing: !!room.g,
     me: { id: me.id, host: room.host === me.id, seated: ids.includes(me.id) },
-    hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS,
+    hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS, played: room.played ?? [],
     timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
-    players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id) })),
-    view: room.g ? m.view(room.g, me.id, ids, nameIn(room), room.host === me.id) : null,
+    players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id), wish: room.wish?.[p.id] ?? null })),
+    view: !room.g ? null : room.intro ? { phase: 'intro', ready: room.ready.includes(me.id) } : m.view(room.g, me.id, ids, nameIn(room), room.host === me.id),
   };
 }

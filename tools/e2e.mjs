@@ -1,4 +1,4 @@
-// Plays all four games in a real browser with three players. Needs Node 22+ and Edge or Chrome.
+// Plays all five games in a real browser with three players. Needs Node 22+ and Edge or Chrome.
 // Run: npm run e2e. Screenshots go to SHOTS, or a temporary folder.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -40,14 +40,15 @@ async function page(w,h){const{browserContextId}=await cdp('Target.createBrowser
 let passed=false;
 try{
  const a=await page(1200,900),b=await page(390,844),c=await page(390,844),ps=[a,b,c];
+ const ready=async(shots)=>{for(const p of ps){await p.wait('#ready');if(shots&&p===b)await b.shot('rules-m');if(shots&&p===a)await a.shot('rules')}for(const p of ps)await p.click('#ready')};
  await a.go(URL0);await a.wait('.ticket');await a.shot('home');await b.go(URL0);await b.wait('.ticket');await b.shot('home-m');
  await a.click('.ticket[data-game=story] .btn');await a.set('#name','Asha');await a.click('dialog .main');await a.wait('#start');
  const code=await a.ev('location.pathname.slice(1)');console.log('room',code);
  await b.set('#code',code.toLowerCase());await b.click('.stub .btn');await b.wait('dialog');await b.set('#name','asha');await b.click('dialog .main');await b.text('already has that name');await b.set('#name','Ravi');await b.click('dialog .main');await b.wait('#stage h2');
  await c.go(URL0+'/'+code.toLowerCase());await c.wait('dialog');await c.shot('join-m');await c.set('#name','<b>Meera</b>');await c.click('dialog .main');await c.wait('#stage h2');
- await a.text('3 players');await a.shot('lobby');await b.shot('lobby-m');
+ await a.text('3 players');await b.click('#wish-truth');await c.click('#wish-truth');await a.text('♥ 2');await a.shot('lobby');await b.shot('lobby-m');
  // story
- await a.set('#opt-timer','120');await a.click('#start');await b.text('left');
+ await a.set('#opt-timer','120');await a.click('#start');await ready(true);await b.text('left');
  for(let t=1;t<=3;t++){for(const p of ps)await p.text(`Line ${t} of 3`);
   if(t==2){await c.set('#line','half typed');await a.set('#line','x');await a.shot('story')}
   for(const[i,p]of ps.entries()){await p.set('#line',`Then person ${i} did silly thing number ${t}.`);await p.click('form .main');if(t==2&&i==0){const v=await c.ev('document.querySelector("#line").value');if(v!=='half typed')console.log('DRAFT LOST',v)}}}
@@ -57,7 +58,7 @@ try{
  await a.text('Line of the day');await sleep(3200);
  await b.click('[data-do=react][data-id="😂"]');await c.click('[data-do=react][data-id="🔥"]');await a.wait('.floater');await a.shot('storyend');await a.click('#lobby');
  // gifts
- await a.click('#game-gifts');await a.wait('#opt-budget');await a.set('#opt-budget','₹800');await a.click('#start');
+ await a.click('#game-gifts');await a.wait('#opt-budget');await a.set('#opt-budget','₹800');await a.click('#start');await b.wait('#ready');await a.click('#go');
  for(const[i,p]of ps.entries()){await p.wait('#idea1');await p.set('#idea1','Desk plant '+i);await p.set('#idea2','Fancy mug '+i);await p.click('form .main')}
  await a.text('Check the suggestions');await a.set('#add','Board game');await a.click('[data-form=add] .main');await a.wait('input[value="Board game"]');await a.shot('review');await a.click('#next');
  for(const p of ps){await p.wait('#giftvote-1');await p.click('#giftvote-1');await p.click('#giftvote-2');if(p ===b)await b.shot('giftvote-m');await p.click('#castGifts')}
@@ -75,24 +76,24 @@ try{
  await b.go(URL0+'/'+code);await b.text('secret gifter');
  await a.click('#next');await a.text('Who gave what');await a.click('#lobby');
  // truth
- await a.click('#game-truth');await a.wait('#opt-mode');await a.set('#opt-mode','mix');await a.click('#start');
+ await a.click('#game-truth');await a.wait('#opt-mode');await a.set('#opt-mode','mix');await a.click('#start');await ready();
  for(const p of ps){await p.wait('#truth1');if(p ===a)await a.shot('fill');for(const k of['truth','lie'])for(const n of[1,2,3])await p.set(`#${k}${n}`,`A ${k} statement ${n}`);await p.click('form .main')}
  for(let t=0;t<3;t++){for(const p of ps){await p.wait('#stage h2');await p.text('urn '+(t+1));if(await p.ev('!!document.querySelector("[data-do=guess]")')){if(t==0&&!await p.ev('!!document.querySelector("[aria-pressed=true]")')){await p.click('[data-do=sure]');await p.shot('guess')}await p.click('[data-do=guess]')}}
   await a.text('Reveal the answer');if(t==0)await a.shot('tally');await a.click('#next');await a.wait('.answer.odd');if(t==0)await a.shot('reveal');await a.click('#next')}
- await a.text('won');await a.shot('truthend');await a.click('#lobby');
- // excuses
- await a.click('#game-excuses');await a.wait('#opt-rounds');await a.set('#opt-rounds','1');await a.set('#opt-custom','The demo broke & nobody told <i>Bob</i>');await a.click('#start');
+ await a.text('won');await b.click('#wish-excuses');await a.text('♥ 1');await a.shot('truthend');await b.shot('truthend-m');
+ // excuses, picked from the results screen
+ await a.click('#game-excuses');await a.wait('#opt-rounds');await a.set('#opt-rounds','1');await a.set('#opt-custom','The demo broke & nobody told <i>Bob</i>');await a.click('#start');await ready();
  for(const[i,p]of ps.entries()){await p.wait('#line');if(p ===b)await b.shot('excuse-m');await p.set('#line','Technically <script>dog</script> '+i+' ate it');await p.click('form .main')}
  for(const p of ps){await p.wait('[data-do=award0]');for(const k of[0,1,2])await p.click(`[data-do=award${k}]`);if(p ===a)await a.shot('evote');await p.click('#castAwards')}
  await a.text('2 more awards');await a.click('#next');await a.click('#next');await a.text('Final scores');await a.shot('awards');await a.click('#next');await a.text('Excuse Champion');await a.shot('champ');
  await a.click('#lobby');
  // clips
- await a.click('#game-clips');await a.wait('#opt-theme');await a.click('#start');
+ await a.click('#game-clips');await a.wait('#opt-theme');await a.click('#start');await ready();
  for(const[i,p]of ps.entries()){await p.wait('#url');if(p ===b)await b.shot('clip-m');await p.set('#url','https://youtu.be/dQw4w9WgXcQ');await p.set('#from','0:'+(10+i));await p.set('#to','0:40');await p.set('#why','It <b>slaps</b> '+i);await p.click('form .main')}
  for(let t=0;t<3;t++){for(const p of ps){await p.text('Clip '+(t+1)+' of');if(await p.ev('!!document.querySelector("[data-do=suspect]")')){await p.click('[data-do=suspect]');await p.click('[data-do=vibe]');if(t==0)await p.shot('clipguess');await p.click('#castClip')}}
   await a.text('s clip');if(t==0)await a.shot('clipreveal');await a.click('#next')}
  await a.text('won');await a.shot('clipend');
- await a.click('#lobby');await a.ev('document.querySelector("[data-do=kick]").click()');await sleep(800);console.log('kicked b sees:',(await b.ev('document.body.innerText')).slice(0,30),'| c:',(await c.ev('document.body.innerText')).slice(0,30));
+ await a.click('#rematch');await b.wait('#ready');await a.text('Get ready');await a.click('#end');await a.wait('#game-story');await a.ev('document.querySelector("[data-do=kick]").click()');await sleep(800);console.log('kicked b sees:',(await b.ev('document.body.innerText')).slice(0,30),'| c:',(await c.ev('document.body.innerText')).slice(0,30));
  passed=true;console.log('E2E OK. Screenshots: '+D);
 }catch(e){console.log('FAIL',e.message)}
 await cdp('Browser.close').catch(()=>{});ed.kill();srv.kill();process.exit(passed?0:1);

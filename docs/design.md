@@ -16,11 +16,12 @@ browser ── POST /do ──► server.js ─► rooms.js ─► games/<id>.js
 
 ## A game's life
 
-1. The host starts. `start()` builds the state and the current players get seats.
+0. In the lobby the host picks a game from small tickets; everyone sees the pick, its settings and its rules. Other players can tap a ticket to say they'd like to play it (`wish`, shown as ♥ counts, cleared when a game starts).
+1. The host starts. `start()` builds the state and the current players get seats. First comes a rules screen (`room.intro`, step `<run>.ready`, view `{phase: 'intro', ready}`): each player taps "I'm ready" and the game begins once all have, or when the host presses "Start now". Moves and the turn timer wait until then.
 2. A player moves. `act()` validates and records it.
 3. If `waiting()` is empty, `next()` runs at once. If it's `null`, the host presses the button.
 4. Every connected player gets a fresh `view()`.
-5. Phase `end` shows results. "Back to lobby" clears the game.
+5. Phase `end` shows results, then "What's next?": the host can play the same game again (straight to the rules screen, same settings), pick another ticket (back to the lobby with it chosen), or go back to the lobby. Everyone else can tap a ticket to say what they'd like next. Played games carry a "Played" stamp (`room.played`).
 
 | Game | Phases (**bold**: the host moves it on) |
 |---|---|
@@ -40,13 +41,13 @@ browser ── POST /do ──► server.js ─► rooms.js ─► games/<id>.js
 | `GET /api/rooms/:code` | Does it exist, and which game |
 | `POST /api/rooms/:code/join` `{name}` | Join. Returns `{code, token}` |
 | `GET /api/rooms/:code/events?token=` | Live view |
-| `POST /api/rooms/:code/do` `{token, type, step, …}` | Host: `game option start next flip lobby kick` (`flip {key}` switches a game's mid-game setting, if the module exports `flip`). Anyone: `act leave claim react` |
+| `POST /api/rooms/:code/do` `{token, type, step, …}` | Host: `game option start next flip lobby kick` (`flip {key}` switches a game's mid-game setting, if the module exports `flip`; `game` and `start` also work from the results screen; `next` on the rules screen starts the game). Anyone: `act leave claim react ready wish` (`wish {game}` toggles) |
 
 The live view also carries `timeLeft` (milliseconds, or null) and the reaction list. A reaction arrives as a separate message, `{react: {emoji, name}}`.
 
 ## Room state
 
-`code, host, players[{id, token, name, left}], game, opts, run, seats[ids], g (game state or null), notice, touched, deadline, armed`
+`code, host, players[{id, token, name, left}], game, opts, run, seats[ids], g (game state or null), notice, touched, deadline, armed, intro, ready[ids], played[game ids], wish{playerId: game}`
 
 `deadline` is when the turn timer runs out (or null). `armed` is the step it was set for, so it's only set once per step.
 

@@ -13,6 +13,7 @@ function setup(game, n, opts = {}) {
   const see = (p) => JSON.parse(JSON.stringify(R.viewFor(room, p)));
   for (const [key, value] of Object.entries(opts)) host('option', { key, value });
   host('start');
+  host('next'); // past the rules screen
   return { room, ps, host, act, see };
 }
 const noLeak = (v, ...secrets) => secrets.forEach((s) => assert.ok(!JSON.stringify(v).includes(s), `leaked ${s}`));
@@ -604,4 +605,67 @@ test('clips: links and times are checked, owners stay hidden until the reveal, p
   assert.equal(v.phase, 'end');
   assert.deepEqual(v.board.map((x) => x.score), [6, 6, 6]); // 2 right guesses × 2 + 2 loves
   assert.equal(v.favourite.count, 2);
+});
+
+test('rooms: everyone reads the rules before the game begins', () => {
+  const { room, player } = R.createRoom('P0', 'story');
+  const ps = [player, R.join(room, 'P1'), R.join(room, 'P2')];
+  const see = (p) => JSON.parse(JSON.stringify(R.viewFor(room, p)));
+  const as = (p, type, d = {}) => R.perform(room, p, { type, step: see(p).step, ...d });
+  as(ps[0], 'option', { key: 'timer', value: '60' });
+  const lobbyStep = see(ps[0]).step;
+  as(ps[0], 'start');
+  const step = see(ps[1]).step;
+  assert.equal(see(ps[1]).view.phase, 'intro');
+  assert.equal(room.deadline, null, 'the turn timer waits for the rules');
+  assert.throws(() => as(ps[1], 'act', { data: { text: 'too soon' } }), /everyone is ready/);
+  as(ps[0], 'start', { step: lobbyStep }); // a double click on Start does nothing
+  assert.equal(see(ps[0]).view.phase, 'intro');
+  as(ps[1], 'ready');
+  assert.equal(see(ps[1]).view.ready, true);
+  assert.deepEqual(see(ps[0]).players.filter((p) => p.todo).map((p) => p.name), ['P0', 'P2']);
+  as(ps[0], 'ready'); as(ps[2], 'ready');
+  assert.equal(see(ps[1]).view.phase, 'write');
+  assert.ok(room.deadline, 'the timer starts with the first turn');
+  R.perform(room, ps[1], { type: 'ready', step }); // late tap is ignored
+  assert.equal(see(ps[1]).view.phase, 'write');
+  // the host can begin without waiting
+  as(ps[0], 'lobby'); as(ps[0], 'start');
+  assert.throws(() => as(ps[1], 'next'), /Only the host/);
+  as(ps[0], 'next');
+  assert.equal(see(ps[2]).view.phase, 'write');
+});
+
+test('rooms: from the results, play again or pick the next game; players can say what they want', () => {
+  const { room, player } = R.createRoom('P0', 'truth');
+  const ps = [player, R.join(room, 'P1'), R.join(room, 'P2')];
+  const see = (p) => JSON.parse(JSON.stringify(R.viewFor(room, p)));
+  const as = (p, type, d = {}) => R.perform(room, p, { type, step: see(p).step, ...d });
+  as(ps[1], 'wish', { game: 'story' });
+  as(ps[2], 'wish', { game: 'story' });
+  as(ps[2], 'wish', { game: 'story' }); // tap again to take it back
+  assert.deepEqual(see(ps[0]).players.map((p) => p.wish), [null, 'story', null]);
+  assert.throws(() => as(ps[1], 'wish', { game: 'toString' }));
+  assert.throws(() => as(ps[1], 'game', { game: 'story' }), /Only the host/);
+  as(ps[0], 'option', { key: 'mode', value: 'mix' });
+  as(ps[0], 'game', { game: 'truth' }); // same ticket keeps its settings
+  assert.equal(see(ps[1]).opts.mode, 'mix');
+  as(ps[0], 'start'); as(ps[0], 'next');
+  assert.deepEqual(see(ps[1]).played, ['truth']);
+  assert.ok(see(ps[0]).players.every((p) => p.wish === null), 'wishes clear when a game starts');
+  assert.throws(() => as(ps[1], 'wish', { game: 'story' }), /Finish this game/);
+  assert.throws(() => as(ps[0], 'game', { game: 'story' }), /Finish this game/);
+  assert.throws(() => as(ps[0], 'start'), /already started/);
+  room.g.phase = 'end'; // jump to the results
+  as(ps[1], 'wish', { game: 'excuses' });
+  const run = room.run;
+  as(ps[0], 'start'); // play again
+  assert.equal(see(ps[1]).view.phase, 'intro');
+  assert.equal(see(ps[1]).opts.mode, 'mix');
+  assert.ok(room.run > run);
+  room.g.phase = 'end';
+  as(ps[0], 'game', { game: 'excuses' });
+  assert.equal(see(ps[1]).playing, false);
+  assert.equal(see(ps[1]).game, 'excuses');
+  assert.deepEqual(see(ps[2]).played, ['truth']);
 });

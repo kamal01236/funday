@@ -23,6 +23,7 @@ Why things are the way they are. Add a new entry when you make a choice someone 
 | D-17 | 2026-12-14 | Online, it runs on a free cloud VM behind Caddy |
 | D-18 | 2026-12-14 | Rate limits are per address, generous, and kept in memory |
 | D-21 | 2026-12-15 | On Fly.io the visitor's address comes from `Fly-Client-IP` |
+| D-24 | 2026-12-18 | Every game opens with a shared rules screen |
 
 ### D-01 Run on a server
 Secret gift pairs, lies and anonymous authors must not reach other players' browsers, where developer tools would show them. A server can send each player only their own view.
@@ -92,3 +93,6 @@ Google AdSense side rails are switched on by setting `ADSENSE_CLIENT` (and `ADSE
 
 ### D-23 Deploys go through GitHub Actions
 Each push to `main` runs `npm test` and then `flyctl deploy --strategy immediate`, using the `FLY_API_TOKEN` repository secret. The machine is replaced in place, since rooms live on one volume and the app must never run on two machines. A deploy cuts live updates for a few seconds; rooms survive on disk and clients reconnect. `fly.toml` is now in git so the pipeline can read it; it holds no secrets.
+
+### D-24 Every game opens with a shared rules screen
+The owner asked for the rules to be shown to everyone when the host starts a game. Starting now shows a rules screen first; players tap "I'm ready", and the game begins when all have. The host can press "Start now" so one slow reader doesn't hold up the room, and "Play again" shows the rules again, since it's a short read. The step is `<run>.ready` while it shows, so a double click on "Start now" can't skip the first turn, and the turn timer starts only when the game does. Players can also say which game they'd like next, with ♥ counts on the tickets; it's a hint to the host, not a vote, so the host still decides.

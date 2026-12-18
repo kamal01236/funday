@@ -8,10 +8,10 @@ Source: the project owner's brief, 11 December 2026. "Asked for" is from the bri
 |---|---|---|
 | S1 | A visitor picks a game, starts it, and gets a code and link to share | Asked for |
 | S2 | Others join with the code or link | Asked for |
-| S3 | Each game has defined rules, shown to players | Asked for |
+| S3 | Each game has defined rules, shown to players: in the lobby, and on a rules screen everyone sees before each game starts (18 December) | Asked for, rules screen decided |
 | S4 | No accounts; players enter only a name | Decided |
 | S5 | Whoever creates the room is host: they choose settings, start, continue without slow players, and remove people | Decided |
-| S6 | The same room can play one game after another | Decided |
+| S6 | The same room can play one game after another. Games are picked from small tickets in the lobby and on the results screen; players can say what they'd like to play next (18 December) | Decided |
 | S7 | 3 to 30 players; late joiners wait for the next game | Decided |
 | S8 | If the host is offline for 20 seconds, anyone can take over | Decided |
 | S9 | Works on phones and laptops | Decided |

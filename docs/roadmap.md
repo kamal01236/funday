@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
+Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 
 ## Done
 - Five games, playable from start to finish (Clip Club added 18 December 2026)
@@ -26,6 +26,7 @@ Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 - Gift swap: the reveal shows all pairs to the host only; other players see just their own pair (15 December 2026)
 
 - Optional Google AdSense side rails on wide screens (D-22), and test-then-deploy to Fly.io from GitHub Actions (D-23)
+- Room experience (18 December 2026): the lobby shows who's here as avatars and the games as small tickets (the host picks; others tap ♥ to say what they'd like); every game opens with a rules screen and "I'm ready" (D-24); the results end with "What's next?": play again or pick the next ticket; "Open a room" on the home screen to choose the game together
 
 ## Not tested yet
 - `make share`, which needs Windows admin, and joining from a second computer

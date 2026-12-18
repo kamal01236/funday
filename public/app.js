@@ -48,7 +48,7 @@ function home(msg) {
   document.title = 'Fun Day: team games';
   app.innerHTML = `<header class="top">${brand}</header><main>
     <div class="hero">
-      <div><h1>Pick a game. Share the code. Play.</h1><p>Five quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p></div>
+      <div><h1>Pick a game. Share the code. Play.</h1><p>Five quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p><p class="later">Not sure yet? <button class="btn night" data-do="create" data-id="">Open a room</button> and choose together.</p></div>
       <form class="stub" data-form="find"><label for="code">Got a code?</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn main">Join game</button></form>
     </div>
     <div class="tickets">${games.map((g) => `<article class="ticket" data-game="${g.id}"><div><h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p class="meta">${g.min}+ players, ${esc(g.time)}</p><details><summary>How to play</summary>${rules(g)}</details></div><div class="tear"><button class="btn main" data-do="create" data-id="${g.id}" aria-label="Start ${esc(g.name)}">Start</button></div></article>`).join('')}</div>
@@ -90,8 +90,8 @@ async function open() {
   home();
   const back = () => { history.replaceState({}, '', '/'); };
   askName({
-    title: `Join ${gameOf(room.game).name}`, game: room.game, button: 'Join', cancel: back,
-    text: room.playing ? 'A game is already going. You’ll join the next one.' : `Room ${room.code}`,
+    title: `Join room ${room.code}`, game: room.game, button: 'Join', cancel: back,
+    text: room.playing ? `A game of ${gameOf(room.game).name} is going. You’ll join the next one.` : `Up next: ${gameOf(room.game).name}. The host can still change it.`,
     submit: (name) => api(`/rooms/${room.code}/join`, { name }),
   });
 }
@@ -196,8 +196,9 @@ function notice() {
 }
 function side() {
   return `<h2>${n(S.players.length, 'player')}</h2><ul class="people">${S.players.map((p) => {
-    const tags = [p.id === S.me.id && 'you', p.host && 'host', !p.online && 'offline', !p.seated && 'next game', S.waiting && p.seated && (p.todo ? 'thinking…' : 'done')].filter(Boolean).join(', ');
-    return `<li class="${p.online ? '' : 'off'}"><span>${esc(p.name)}</span><span class="tag">${tags}</span>${S.me.host && p.id !== S.me.id ? `<button data-do="kick" data-id="${p.id}" id="kick-${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`;
+    const reading = S.view?.phase === 'intro';
+    const tags = [p.id === S.me.id && 'you', p.host && 'host', !p.online && 'offline', !p.seated && 'next game', S.waiting && p.seated && (p.todo ? (reading ? 'reading…' : 'thinking…') : (reading ? 'ready' : 'done'))].filter(Boolean).join(', ');
+    return `<li class="${p.online ? '' : 'off'}">${avatar(p)}<span>${esc(p.name)}</span><span class="tag">${tags}</span>${S.me.host && p.id !== S.me.id ? `<button data-do="kick" data-id="${p.id}" id="kick-${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`;
   }).join('')}</ul><button class="link" id="leave" data-do="leave">Leave room</button>`;
 }
 function controls(g) {
@@ -207,11 +208,21 @@ function controls(g) {
     if (!host) return '<p>Waiting for the host to start.</p>';
     return `${short > 0 ? `<p>${n(short, 'more player')} needed. Share the code or link above.</p>` : ''}<div class="row"><button class="btn main" id="start" data-do="start" ${short > 0 ? 'disabled' : ''}>Start game</button></div>`;
   }
-  if (v.phase === 'end') return host ? '<div class="row"><button class="btn main" id="lobby" data-do="lobby">Back to lobby</button></div>' : '<p>Waiting for the host to pick what’s next.</p>';
+  if (v.phase === 'end') {
+    if (host) return `<h3>What’s next?</h3><div class="row"><button class="btn main" id="rematch" data-do="start">Play ${esc(g.name)} again</button><button class="link" id="lobby" data-do="lobby">Back to lobby</button></div><p class="hint">Or pick another game. You can change its settings before it starts.</p>${minis('Pick the next game')}`;
+    return `<h3>What’s next?</h3><p>The host picks. Tap a ticket to say what you’d like to play next.</p>${minis('Say what you’d like to play next')}`;
+  }
   const todo = S.players.filter((p) => p.todo).map((p) => (p.id === S.me.id ? 'you' : p.name));
   const seated = S.players.filter((p) => p.seated).length, doneCount = seated - todo.length;
-  const bar = S.waiting ? `<div class="progress" role="progressbar" aria-label="Done" aria-valuemin="0" aria-valuemax="${seated}" aria-valuenow="${doneCount}"><span class="w${Math.round((doneCount / seated) * 20) * 5}"></span></div><p class="hint">${doneCount} of ${seated} done</p>` : '';
-  const status = S.waiting ? `${bar}Waiting for ${esc(todo.length > 5 ? `${todo.length} people` : list(todo))}.` : v.phase === 'done' ? 'The draw is locked.' : host ? 'You set the pace.' : 'Waiting for the host.';
+  const word = v.phase === 'intro' ? 'ready' : 'done';
+  const bar = S.waiting ? `<div class="progress" role="progressbar" aria-label="${word === 'ready' ? 'Ready' : 'Done'}" aria-valuemin="0" aria-valuemax="${seated}" aria-valuenow="${doneCount}"><span class="w${Math.round((doneCount / seated) * 20) * 5}"></span></div><p class="hint">${doneCount} of ${seated} ${word}</p>` : '';
+  const waitFor = `Waiting for ${esc(todo.length > 5 ? `${todo.length} people` : list(todo))}.`;
+  if (v.phase === 'intro') {
+    const mine = S.me.seated && !v.ready ? '<button class="btn main" id="ready" data-do="ready">I’m ready</button>' : '';
+    return `${bar}<p>${S.me.seated ? (v.ready ? 'You’re ready. ' : 'Read the rules, then tap “I’m ready”. ') : ''}The game begins when everyone is ready${host ? ', or when you start it' : ''}. ${todo.length ? waitFor : ''}</p>
+      <div class="row">${mine}${host ? `<button class="btn" id="go" data-do="next">Start now</button><button class="link" id="end" data-do="end">End game</button>` : ''}</div>`;
+  }
+  const status = S.waiting ? `${bar}${waitFor}` : v.phase === 'done' ? 'The draw is locked.' : host ? 'You set the pace.' : 'Waiting for the host.';
   const flips = host ? (v.switches ?? []).map((x) => `<button class="btn" id="flip-${x.key}" data-do="flip" data-id="${x.key}" aria-pressed="${x.on}">Turn ${esc(x.label)} ${x.on ? 'off' : 'on'}</button>`).join('') : '';
   const noes = host && v.noes !== undefined ? `<p>${v.noes ? `${esc(n(v.noes, 'player'))} asked for a new draw. Draw again, or lock it as it is.` : 'Everyone agreed.'}</p>` : '';
   const again = host && v.canRedraw ? `<button class="btn" id="redraw" data-do="redraw">Draw again${v.phase === 'done' ? ' (clears the Santa chat)' : ''}</button>` : '';
@@ -226,22 +237,54 @@ const pickBtn = (kind, id, on, label, dis) => `<button type="button" class="pick
 function stage(g) {
   if (!S.playing) return lobby(g);
   if (!S.me.seated) return `${h2('You’re in the next game')}<p>This one started before you joined. Stay here and you’ll be dealt in when the host starts again.</p>`;
+  if (S.view.phase === 'intro') return intro(g);
   return screens[S.game][S.view.phase](S.view);
 }
+/** Everyone reads the rules together before the first turn. */
+const intro = (g) => `${h2('How to play', `Get ready: ${esc(g.name)}`)}<p>${esc(g.blurb)}</p>
+  <ol class="steps" role="list">${g.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ol>${settings(g)}`;
+/** The host's choices, as read-only chips. */
+function settings(g) {
+  const chips = g.options.map((o) => {
+    const v = S.opts[o.key], shown = o.values ? o.values.find(([k]) => k === v)?.[1] : v;
+    return shown && !o.long ? `<li><strong>${esc(o.label.replace(' (optional)', ''))}:</strong> ${esc(shown)}</li>` : '';
+  }).join('');
+  return chips ? `<ul class="chips" aria-label="Settings">${chips}</ul>` : '';
+}
+const avatar = (p) => `<span class="av a${Math.max(0, S.players.findIndex((x) => x.id === p.id)) % 5}" aria-hidden="true">${esc((Array.from(p.name.trim())[0] ?? '?').toUpperCase())}</span>`;
+/** Small game tickets: the host picks with them; everyone else says what they'd like to play. */
+function minis(label) {
+  const host = S.me.host, over = S.playing, myWish = S.players.find((p) => p.id === S.me.id)?.wish;
+  return `<div class="minis" role="group" aria-label="${esc(label)}">${games.map((x) => {
+    const fans = S.players.filter((p) => p.wish === x.id).map((p) => p.name), here = x.id === S.game;
+    const pressed = host ? !over && here : myWish === x.id;
+    const stamp = here ? (over ? 'Just played' : 'Up next') : S.played.includes(x.id) ? 'Played' : '';
+    const want = fans.length ? `<span class="want${myWish === x.id ? ' mine' : ''}" title="${esc(list(fans))}"><span aria-hidden="true">♥ ${fans.length}</span><span class="sr">, ${esc(myWish === x.id ? (fans.length > 1 ? `you and ${n(fans.length - 1, 'other')} want this` : 'you want this') : `${list(fans)} ${fans.length > 1 ? 'want' : 'wants'} this`)}</span></span>` : '';
+    return `<button type="button" class="mini${here && !over ? ' picked' : ''}" data-game="${x.id}" id="${host ? 'game' : 'wish'}-${x.id}" data-do="${host ? 'game' : 'wish'}" data-id="${x.id}" aria-pressed="${pressed}"><span class="face"><span class="name">${esc(x.name)}</span><span class="meta">${x.min}+ players · ${esc(x.time)}</span><span class="tab">${stamp ? `<span class="stamp">${stamp}</span>` : ''}${want}</span></span></button>`;
+  }).join('')}</div>`;
+}
 function lobby(g) {
-  const host = S.me.host;
+  const host = S.me.host, switched = ui.game && ui.game !== g.id;
+  const first = !ui.seen; ui.seen ??= []; ui.game = g.id;
   const opt = (o) => {
-    const v = S.opts[o.key];
-    if (!host) { const shown = o.values ? o.values.find(([k]) => k === v)?.[1] : v; return shown && !o.long ? `<p><strong>${esc(o.label.replace(' (optional)', ''))}:</strong> ${esc(shown)}</p>` : ''; }
-    const id = `opt-${o.key}`, at = `id="${id}" data-opt="${o.key}"`;
+    const v = S.opts[o.key], id = `opt-${o.key}`, at = `id="${id}" data-opt="${o.key}"`;
     const box = o.values ? `<select ${at}>${o.values.map(([k, l]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`
       : o.long ? `<textarea ${at} maxlength="${o.text}">${esc(v)}</textarea>` : `<input ${at} maxlength="${o.text}" value="${esc(v)}">`;
     return `<div class="field"><label for="${id}">${esc(o.label)}</label>${box}</div>`;
   };
-  return `${h2(esc(g.name))}<p>${esc(g.blurb)}</p>
-    ${host ? `<div class="switch" role="group" aria-label="Choose a game">${games.map((x) => pickBtn('game', x.id, x.id === g.id, esc(x.name))).join('')}</div>` : ''}
-    ${g.options.map(opt).join('')}
-    <h3>How to play</h3>${rules(g)}`;
+  const crowd = S.players.map((p) => {
+    const fresh = !first && !ui.seen.includes(p.id);
+    if (!ui.seen.includes(p.id)) ui.seen.push(p.id);
+    return `<li class="${fresh ? 'pop' : ''} ${p.online ? '' : 'off'}">${avatar(p)}<span>${esc(p.name)}${p.id === S.me.id ? ' (you)' : ''}</span></li>`;
+  }).join('');
+  const short = g.min - S.players.length;
+  return `${h2(host ? 'Pick a game' : `Up next: ${esc(g.name)}`, `Room ${esc(S.code)} · ${n(S.players.length, 'player')} in`)}
+    <ul class="crowd" aria-label="Who’s here">${crowd}<li><button type="button" class="invite" data-do="copy"><span class="av" aria-hidden="true">+</span><span>Invite</span></button></li></ul>
+    <p>${host ? 'Tap a ticket to choose. Everyone sees your choice and its rules.' : 'The host chooses. Tap a ticket to say what you’d like to play.'}</p>
+    ${minis(host ? 'Choose a game' : 'Say what you’d like to play')}
+    <section class="chosen${switched ? ' new' : ''}" aria-labelledby="chosen"><h3 id="chosen">${esc(g.name)}</h3><p>${esc(g.blurb)}</p><p class="hint">${g.min}+ players · ${esc(g.time)}${short > 0 ? ` · ${n(short, 'more player')} needed` : ''}</p>
+      ${host ? g.options.map(opt).join('') : settings(g)}
+      <h4>How to play</h4>${rules(g)}</section>`;
 }
 
 const guessed = (who) => (who.length ? `Guessed by ${esc(list(who.map((w) => w.name + (w.sure ? ' (sure)' : ''))))}` : 'No guesses');
@@ -416,14 +459,19 @@ async function copy() {
   }
   toast(/\/\/(localhost|127\.)/.test(url) ? 'Link copied, but it only works on this computer. Teammates need the app’s network address.' : `Link copied: ${url}`);
 }
+/** Leaving the gift swap's results deletes the pairs, so ask first. */
+const keepPairs = () => S.game !== 'gifts' || S.view?.phase !== 'end' || confirm('Start something new? This deletes the gift pairs, and nobody will be able to check who they’re giving to.');
 const clicks = {
   create(id) {
     const g = gameOf(id);
+    if (!g) return askName({ title: 'Open a room', text: 'You’ll be the host. Share the code, then pick a game once your team is in.', button: 'Open room', submit: (name) => api('/rooms', { name, game: games[0].id }) });
     askName({ title: g.name, game: id, text: 'You’ll be the host. We’ll give you a code to share.', button: 'Create room', submit: (name) => api('/rooms', { name, game: id }) });
   },
   copy,
-  start: () => doIt('start'),
-  game: (id) => doIt('game', { game: id }),
+  start: () => keepPairs() && doIt('start'),
+  game: (id) => keepPairs() && doIt('game', { game: id }),
+  wish: (id) => doIt('wish', { game: id }),
+  ready: () => doIt('ready'),
   next: () => (!S.view.confirm || confirm(S.view.confirm)) && doIt('next'),
   skip: () => confirm(S.view.phase === 'agree' ? 'Lock the draw without everyone agreeing?' : 'Continue without the people who haven’t finished?') && doIt('next'),
   end: () => confirm(S.view.phase === 'done' ? 'End the game? This deletes the draw, and nobody will be able to check who they’re giving to.' : 'End this game for everyone?') && doIt('lobby'),
