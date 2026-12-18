@@ -3,7 +3,7 @@
 | Command | Where | What it covers | Time |
 |---|---|---|---|
 | `npm test` or `make test` | Windows or WSL, Node 18+ | Game rules, scoring, secrecy, host powers, people leaving | < 1 s |
-| `npm run e2e` | Windows, Node 22+, Edge or Chrome | Three browsers play all four games through the real server, with screenshots | ~40 s |
+| `npm run e2e` | Windows, Node 22+, Edge or Chrome | Three browsers play all five games through the real server, with screenshots | ~40 s |
 
 Run both before calling a change done. Look at the e2e screenshots for any screen you changed, at desktop and phone width. The folder is printed at the end; set `SHOTS=<folder>` to choose it.
 

@@ -15,7 +15,7 @@ Team party games in the browser. A visitor starts a game, shares a 5-character c
 - `make`: list the WSL commands (`make start`, `make deploy`, `make share`…). Calls Node directly, because the owner's WSL has no Linux npm
 - `npm start`: run on http://localhost:3000 (`PORT` and `DATA_DIR` can be overridden)
 - `npm test`: game rules and secrecy tests
-- `npm run e2e`: plays all four games in headless Edge or Chrome with three players (`BROWSER_PATH` overrides the browser, `SHOTS` sets the screenshot folder)
+- `npm run e2e`: plays all five games in headless Edge or Chrome with three players (`BROWSER_PATH` overrides the browser, `SHOTS` sets the screenshot folder)
 
 The app runs on Node 18 (the version in the owner's WSL). The e2e script needs Node 22 or later and runs on Windows.
 

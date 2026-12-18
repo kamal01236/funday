@@ -3,7 +3,7 @@
 Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 
 ## Done
-- Four games, playable from start to finish
+- Five games, playable from start to finish (Clip Club added 18 December 2026)
 - Rooms: code and link, host controls, late joiners, reconnecting, host takeover, saving across restarts
 - Secret Gift Swap: latecomers can join until the reveal and are added to the draw; one person per location (fixed on Fly.io, where everyone had looked like one location)
 - Secret Gift Swap: 5 ideas each, host-set vote count, live vote totals open until the draw, up to 3 to give
@@ -11,7 +11,7 @@ Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 - Secret Gift Swap: voting required, votes up to the number of players
 - Secret Gift Swap: an occasion setting, default Secret Santa
 - Secret Gift Swap: the host checks the suggestions (add, edit, remove) before they are shown to everyone for voting
-- Tests for rules and secrecy; a browser test that plays all four games with three players
+- Tests for rules and secrecy; a browser test that plays all five games with three players
 - Make commands for running in WSL
 - Every game: emoji reactions, optional turn timer (Story, Truth, Excuses), progress bar, confetti
 - Story Gone Wrong: line-by-line reveal, best-line vote, scores
@@ -32,6 +32,7 @@ Last updated 17 December 2026 (Fly.io stops when idle, lower limits).
 - `tools/server-setup.sh` on a real cloud server
 - More than 5 players in a live game (the draw itself is tested up to 30)
 - Safari and Firefox
+- Clip Club with real videos: autoplay with sound may be blocked on some phones (players press play), and some videos refuse to be embedded
 - The new features with a real group: is the timer the right length? Do reactions distract?
 
 ## Known limits

@@ -4,9 +4,10 @@ import * as story from './games/story.js';
 import * as gifts from './games/gifts.js';
 import * as truth from './games/truth.js';
 import * as excuses from './games/excuses.js';
+import * as clips from './games/clips.js';
 import { fail, text } from './games/util.js';
 
-export const games = { story, gifts, truth, excuses };
+export const games = { story, gifts, truth, excuses, clips };
 export const catalogue = Object.values(games).map((m) => m.meta);
 export const rooms = new Map();
 

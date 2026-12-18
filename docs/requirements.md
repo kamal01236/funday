@@ -79,3 +79,14 @@ Asked for by name only, so all rules are decided.
 | E4 | Three awards per round: most believable, most creative, most likely to backfire | Decided |
 | E5 | One point per vote, no voting for yourself, ties share the award; 1, 2, 3 or 5 rounds (default 3) | Decided |
 | E6 | Optional wild-card rule each round; awards revealed one at a time; the host can rename awards | Decided |
+
+## Clip Club
+
+| # | Requirement | From |
+|---|---|---|
+| C1 | Each player sets a YouTube video with a start and end time, 90 seconds at most | Asked for |
+| C2 | Once everyone has saved, the clips play one by one on every device, and players react | Asked for |
+| C3 | Any favourite: a song, a joke, a line of dialogue, a film scene; the host can narrow it with a theme | Asked for / Decided |
+| C4 | Clips play anonymously; everyone guesses whose it is (2 points), and the owner defends it at the reveal | Decided (improvised) |
+| C5 | Reactions: Loved it, Made me laugh, Didn’t see that coming, Not for me; each “Loved it” is 1 point to the owner | Decided |
+| C6 | Embedded through youtube-nocookie.com; only that domain is allowed to frame in the page | Decided |

@@ -80,7 +80,7 @@ function lan() {
 }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml' };
 const HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
 };
 // Google AdSense side rails: off unless ADSENSE_CLIENT (ca-pub-…) is set. See docs/decisions.md.
@@ -93,7 +93,7 @@ const G = 'https://*.google.com https://*.googlesyndication.com https://*.double
 const AD_HEADERS = ADS && {
   ...HEADERS,
   'Content-Security-Policy': `default-src 'self'; script-src 'self' https://pagead2.googlesyndication.com ${G} https://*.gstatic.com; ` +
-    `img-src 'self' data: https:; frame-src ${G}; connect-src 'self' ${G}; style-src 'self' 'unsafe-inline'; ` +
+    `img-src 'self' data: https:; frame-src ${G} https://www.youtube-nocookie.com; connect-src 'self' ${G}; style-src 'self' 'unsafe-inline'; ` +
     `base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };

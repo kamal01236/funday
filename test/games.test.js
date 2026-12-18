@@ -562,3 +562,46 @@ test('gifts: the host fixes, removes and adds suggestions before anyone votes', 
   assert.equal(v.phase, 'vote');
   assert.deepEqual(v.gifts.map((g) => g.label).sort(), ['Mug', 'Plant', 'ok0', 'ok1', 'ok2']);
 });
+
+test('clips: links and times are checked, owners stay hidden until the reveal, points', async () => {
+  const { videoId, seconds } = await import('../games/clips.js');
+  for (const u of ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42', 'youtu.be/dQw4w9WgXcQ?si=x', 'https://m.youtube.com/shorts/dQw4w9WgXcQ', 'dQw4w9WgXcQ'])
+    assert.equal(videoId(u), 'dQw4w9WgXcQ', u);
+  for (const u of ['https://evil.com/watch?v=dQw4w9WgXcQ', 'javascript:alert(1)', '', 'https://youtube.com/watch?v=short']) assert.equal(videoId(u), null, u);
+  assert.equal(seconds('1:05'), 65); assert.equal(seconds('90'), 90); assert.equal(seconds('1:x'), null);
+
+  const { room, ps, host, act, see } = setup('clips', 3);
+  const vids = ['aaaaaaaaaa0', 'aaaaaaaaaa1', 'aaaaaaaaaa2'];
+  assert.throws(() => act(ps[0], { url: 'https://vimeo.com/1', from: '0', to: '10' }), /YouTube/);
+  assert.throws(() => act(ps[0], { url: vids[0], from: '0:10', to: '0:05' }), /after/);
+  assert.throws(() => act(ps[0], { url: vids[0], from: '0', to: '1:31' }), /90/);
+  act(ps[0], { url: vids[0], from: '0:10', to: '1:00', why: 'secretwhy0' });
+  for (const p of ps.slice(1)) noLeak(see(p).view, vids[0], 'secretwhy0');
+  ps.slice(1).forEach((p, j) => { const i = j + 1; act(p, { url: `https://youtu.be/${vids[i]}`, from: '0:10', to: '1:00', why: `secretwhy${i}` }); });
+  for (let t = 0; t < 3; t++) {
+    const owner = room.g.cur, oi = ps.findIndex((p) => p.id === owner);
+    const views = ps.map((p) => see(p).view);
+    for (const [k, p] of ps.entries()) {
+      const v = views[k];
+      assert.equal(v.phase, 'play');
+      assert.equal(v.clip.vid, vids[oi]);
+      noLeak(v, 'secretwhy', ...vids.filter((_, i) => i !== oi));
+      if (p.id === owner) { assert.equal(v.you, true); act(p, { who: v.suspects[0].id, vibe: 'meh' }); assert.throws(() => act(p, { who: v.suspects[0].id, vibe: 'meh' })); continue; }
+      assert.ok(see(p).players.find((x) => x.id === owner).todo || room.g.guesses[owner], 'owner shows as done before acting');
+      assert.ok(!('you' in v) || v.you === false);
+      assert.ok(!v.suspects.some((s) => s.id === p.id));
+      noLeak({ ...v, suspects: null }, owner);
+      assert.throws(() => act(p, { who: owner, vibe: 'nope' }));
+      assert.throws(() => act(p, { who: 'nobody', vibe: 'love' }));
+      act(p, { who: owner, vibe: 'love' });
+    }
+    const r = see(ps[0]).view;
+    assert.equal(r.phase, 'reveal');
+    assert.equal(r.why, `secretwhy${oi}`);
+    host('next');
+  }
+  const v = see(ps[0]).view;
+  assert.equal(v.phase, 'end');
+  assert.deepEqual(v.board.map((x) => x.score), [6, 6, 6]); // 2 right guesses × 2 + 2 loves
+  assert.equal(v.favourite.count, 2);
+});

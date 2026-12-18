@@ -85,6 +85,13 @@ try{
  for(const[i,p]of ps.entries()){await p.wait('#line');if(p ===b)await b.shot('excuse-m');await p.set('#line','Technically <script>dog</script> '+i+' ate it');await p.click('form .main')}
  for(const p of ps){await p.wait('[data-do=award0]');for(const k of[0,1,2])await p.click(`[data-do=award${k}]`);if(p ===a)await a.shot('evote');await p.click('#castAwards')}
  await a.text('2 more awards');await a.click('#next');await a.click('#next');await a.text('Final scores');await a.shot('awards');await a.click('#next');await a.text('Excuse Champion');await a.shot('champ');
+ await a.click('#lobby');
+ // clips
+ await a.click('#game-clips');await a.wait('#opt-theme');await a.click('#start');
+ for(const[i,p]of ps.entries()){await p.wait('#url');if(p ===b)await b.shot('clip-m');await p.set('#url','https://youtu.be/dQw4w9WgXcQ');await p.set('#from','0:'+(10+i));await p.set('#to','0:40');await p.set('#why','It <b>slaps</b> '+i);await p.click('form .main')}
+ for(let t=0;t<3;t++){for(const p of ps){await p.text('Clip '+(t+1)+' of');if(await p.ev('!!document.querySelector("[data-do=suspect]")')){await p.click('[data-do=suspect]');await p.click('[data-do=vibe]');if(t==0)await p.shot('clipguess');await p.click('#castClip')}}
+  await a.text('s clip');if(t==0)await a.shot('clipreveal');await a.click('#next')}
+ await a.text('won');await a.shot('clipend');
  await a.click('#lobby');await a.ev('document.querySelector("[data-do=kick]").click()');await sleep(800);console.log('kicked b sees:',(await b.ev('document.body.innerText')).slice(0,30),'| c:',(await c.ev('document.body.innerText')).slice(0,30));
  passed=true;console.log('E2E OK. Screenshots: '+D);
 }catch(e){console.log('FAIL',e.message)}

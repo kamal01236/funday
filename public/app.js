@@ -48,7 +48,7 @@ function home(msg) {
   document.title = 'Fun Day: team games';
   app.innerHTML = `<header class="top">${brand}</header><main>
     <div class="hero">
-      <div><h1>Pick a game. Share the code. Play.</h1><p>Four quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p></div>
+      <div><h1>Pick a game. Share the code. Play.</h1><p>Five quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p></div>
       <form class="stub" data-form="find"><label for="code">Got a code?</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn main">Join game</button></form>
     </div>
     <div class="tickets">${games.map((g) => `<article class="ticket" data-game="${g.id}"><div><h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p class="meta">${g.min}+ players, ${esc(g.time)}</p><details><summary>How to play</summary>${rules(g)}</details></div><div class="tear"><button class="btn main" data-do="create" data-id="${g.id}" aria-label="Start ${esc(g.name)}">Start</button></div></article>`).join('')}</div>
@@ -155,7 +155,7 @@ function render() {
   if (!$('#stage')) {
     app.innerHTML = `<header class="top">${brand}<div class="code"><span>Join code</span><b>${esc(S.code)}</b><button class="btn night" data-do="copy">Copy link</button></div></header>
       <div class="banner" id="offline" hidden>Connection lost. Reconnecting…</div><div id="notice"></div>
-      <div class="room"><main class="stage"><p class="clock" id="clock" hidden></p><div id="stage"></div><div id="controls"></div>
+      <div class="room"><main class="stage"><p class="clock" id="clock" hidden></p><div id="clip"></div><div id="stage"></div><div id="controls"></div>
         <div class="reacts" role="group" aria-label="React">${S.reactions.map((r) => `<button type="button" data-do="react" data-id="${r}" aria-label="React ${r}">${r}</button>`).join('')}</div></main>
       <aside class="side" id="side"></aside></div><div class="floaters" aria-hidden="true"></div>`;
   }
@@ -165,6 +165,7 @@ function render() {
   if (fresh) { ui = { step: S.step, scene }; for (const k of Object.keys(drafts)) if (!k.startsWith(`${S.step}|`)) delete drafts[k]; }
   setHTML($('#notice'), notice());
   setHTML($('#stage'), stage(g));
+  mountClip();
   setHTML($('#controls'), controls(g));
   setHTML($('#side'), side());
   tickClock();
@@ -177,6 +178,16 @@ function render() {
     if (st.getBoundingClientRect().top < 0) st.scrollIntoView();
   }
 }
+/** The video sits outside #stage, so picking a guess never restarts it. */
+function mountClip(again) {
+  const el = $('#clip'), c = S.playing && S.me.seated ? S.view?.clip : null;
+  const src = c ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(c.vid)}?start=${c.from}&end=${c.to}&autoplay=1&rel=0&playsinline=1` : '';
+  const key = src && `${S.step}|${src}`;
+  if (!again && el.dataset.key === (key || '')) return;
+  el.dataset.key = key || '';
+  el.innerHTML = src ? `<iframe src="${esc(src)}" title="The clip" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>` : '';
+}
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const redrawStage = () => setHTML($('#stage'), stage(gameOf(S.game)));
 function notice() {
   let h = S.notice ? `<div class="banner">${esc(S.notice)}</div>` : '';
@@ -355,6 +366,25 @@ const screens = {
     end: (v) => `${h2(`${champs(v.board)} won`)}${board(v.board)}<div class="list">${[['Lie detector', v.detector, (c) => n(c, 'right guess')], ['Best poker face', v.poker, (c) => `${c} ${c === 1 ? 'person' : 'people'} fooled`]].filter(([, a]) => a).map(([t, a, w]) => `<div class="award"><strong>${t}</strong><p>${esc(list(a.names))}</p><p class="hint">${w(a.count)}</p></div>`).join('')}</div>`,
   },
 
+  clips: {
+    pick: (v) => (v.done ? `${h2('Your clip is in')}<p>Nobody knows it’s yours. Yet.</p>` : `${h2('Bring a clip', esc(v.theme))}<p>Paste a YouTube link and choose the best bit, up to ${v.max} seconds. Nobody sees it until it plays.</p>
+      <form data-form="clip"><div class="field"><label for="url">YouTube link</label><input id="url" data-draft maxlength="200" autocomplete="off" inputmode="url" placeholder="https://youtu.be/…"></div>
+      <div class="two"><div class="field"><label for="from">Start at</label><input id="from" data-draft maxlength="8" autocomplete="off" placeholder="0:30"></div><div class="field"><label for="to">End at</label><input id="to" data-draft maxlength="8" autocomplete="off" placeholder="1:45"></div></div>
+      <div class="field"><label for="why">Why it’s great (optional, shown at the reveal)</label><input id="why" data-draft maxlength="140" autocomplete="off"></div>
+      <div class="row"><button class="btn main">Hand in my clip</button></div></form>`),
+    play(v) {
+      const k = `Clip ${v.turn} of ${v.of} · ${clock(v.clip.from)} to ${clock(v.clip.to)}`, replay = '<div class="row"><button class="btn" id="replay" data-do="replay">Play again</button></div>';
+      if (v.mine) return `${h2('Guess locked in', k)}${replay}<p>Waiting for the others.</p>`;
+      return `${h2('Whose clip is this?', k)}${replay}${v.you ? '<p class="hint">It’s yours. Fill this in anyway so nobody can tell; it doesn’t count.</p>' : ''}<div class="list" role="group" aria-label="Whose clip">${v.suspects.map((p) => pickBtn('suspect', p.id, ui.who === p.id, esc(p.name))).join('')}</div>
+        <h3>How did it make you feel?</h3><div class="list" role="group" aria-label="Reaction">${v.vibes.map(([key, label]) => pickBtn('vibe', key, ui.vibe === key, esc(label))).join('')}</div>
+        <div class="row"><button class="btn main" id="castClip" data-do="castClip" ${ui.who && ui.vibe ? '' : 'disabled'}>Lock in</button></div>`;
+    },
+    reveal: (v) => `${h2(`It was ${esc(v.who)}’s clip`, `Clip ${v.turn} of ${v.of}`)}${v.why ? `<blockquote class="quote">${esc(v.why)}</blockquote>` : ''}<p class="twist">${v.you ? 'Your turn: tell everyone why this clip is great.' : `${esc(v.who)}, defend your pick. Everyone else: argue.`}</p>
+      <div class="list">${v.guesses.map((x) => `<div class="answer ${x.right ? 'odd' : ''}">${esc(x.name)} guessed ${esc(x.guess)}${x.right ? ' <strong>(right)</strong>' : ''}</div>`).join('') || '<p class="hint">No guesses</p>'}</div>
+      ${v.reactions.map((r) => `<p><strong>${esc(r.label)}:</strong> ${esc(list(r.names))}</p>`).join('')}<h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${h2(`${champs(v.board)} won`)}${board(v.board)}<div class="list">${[['Crowd favourite', v.favourite, (c) => n(c, '“Loved it”')], ['Best mind reader', v.reader, (c) => n(c, 'right guess')]].filter(([, a]) => a).map(([t, a, w]) => `<div class="award"><strong>${t}</strong><p>${esc(list(a.names))}</p><p class="hint">${w(a.count)}</p></div>`).join('')}</div>`,
+  },
+
   excuses: {
     write: (v) => `${h2(esc(v.situation), `Round ${v.round} of ${v.rounds}`)}${v.card ? `<p class="twist">Wild card: ${esc(v.card)}</p>` : ''}${v.done ? '<p><strong>Your excuse is in.</strong> Nobody will know it’s yours until the awards.</p>' : writeBox('What’s your excuse?', 'You won’t believe this, but…')}`,
     vote(v) {
@@ -418,6 +448,10 @@ const clicks = {
   redraw: () => confirm(S.view.phase === 'done' ? 'Draw again? Everyone gets a new person, and all Santa chat messages are deleted.' : 'Draw again? Everyone gets a new person.') && doIt('again'),
   guess: (id) => act({ i: +id, sure: !!ui.sure }),
   castAwards: () => act({ votes: ui.awards }),
+  suspect(id) { ui.who = id; redrawStage(); },
+  vibe(id) { ui.vibe = id; redrawStage(); },
+  castClip: () => act({ who: ui.who, vibe: ui.vibe }),
+  replay: () => mountClip(true),
 };
 for (const k of [0, 1, 2]) clicks[`award${k}`] = (id) => { (ui.awards ??= [])[k] = +id; redrawStage(); };
 
@@ -458,7 +492,7 @@ document.addEventListener('submit', async (e) => {
     btn.disabled = false;
     return;
   }
-  const data = kind === 'line' ? { text: val('line') } : kind === 'ideas' ? { ideas: [1, 2, 3, 4, 5].map((i) => val(`idea${i}`)) } : { truths: [1, 2, 3, 4].map((i) => val(`truth${i}`)), lies: [1, 2, 3, 4].map((i) => val(`lie${i}`)) };
+  const data = kind === 'clip' ? { url: val('url'), from: val('from'), to: val('to'), why: val('why') } : kind === 'line' ? { text: val('line') } : kind === 'ideas' ? { ideas: [1, 2, 3, 4, 5].map((i) => val(`idea${i}`)) } : { truths: [1, 2, 3, 4].map((i) => val(`truth${i}`)), lies: [1, 2, 3, 4].map((i) => val(`lie${i}`)) };
   if (!await act(data)) btn.disabled = false;
 });
 addEventListener('popstate', open);
