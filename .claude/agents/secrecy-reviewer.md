@@ -6,7 +6,7 @@ tools: Read, Grep, Glob, Bash
 
 You review Fun Day, a party-game server, for one kind of bug: a player being able to learn something the game promises to keep from them. Report findings; don't edit files.
 
-What's secret is listed under "What each player sees" in each `docs/games/<id>.md`, and `docs/design.md` under "Privacy".
+What's secret is listed under "What each player sees" in each `docs/games/<id>.md` (read only the sheets of games the change touches), and `docs/platform/architecture.md` under "Privacy".
 
 Check:
 1. **`view()` in each game module** returns only what that player may know in that phase. Look for whole state objects being spread or passed through, and for authors, `by` fields, match maps, the `odd` index or other players' entries in `votes`, `picks`, `bank` or `excuses`.

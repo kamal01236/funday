@@ -1,6 +1,39 @@
 # Secret Gift Swap
 
+| Status | Module | Colour | Players | Length |
+|---|---|---|---|---|
+| Live | `games/gifts.js` | `#4ecb8d` | 3–30 | 10 min, plus the gifts |
+
 **The fun:** online Secret Santa where the team chooses the gifts, and nobody, not even the host, knows the pairs until the reveal. Givers and receivers can chat anonymously until then.
+
+## Requirements
+| # | Requirement | From |
+|---|---|---|
+| G1 | Fixed amount per gift (default ₹500) | Asked for |
+| G2 | The team types gift ideas anonymously (up to 3 each) | Asked for |
+| G3 | Then a vote (up to 3 each), and gifts are sorted by the result | Asked for |
+| G4 | The final list is the top gifts, one per player; with too few ideas the draw waits for more (see G20) | Decided |
+| G5 | Each player privately picks what they want (up to 3) and what they can give | Asked for |
+| G6 | Gifts and people are matched at random, fitting picks where possible; nobody draws themselves | Asked for (picks), decided (matching) |
+| G7 | Everyone must agree before names are shown; once everyone has answered, the host sees how many said no, never who, and only the host can redraw | Asked for |
+| G8 | The host can lock the draw without people who haven't answered | Decided |
+| G9 | Each giver then sees only their own recipient, like online Secret Santa | Asked for |
+| G10 | The host can reveal all pairs after swap day; only the host sees them, other players see only their own pair (15 December) | Asked for |
+| G11 | Each player can leave a note for their Secret Santa, such as a size | Decided |
+| G12 | Givers and receivers can message each other anonymously until the reveal | Decided |
+| G15 | The organiser (host) can turn the Santa chat on or off, as a setting and at any time during the game (14 December) | Asked for |
+| G16 | People can join a running swap until the reveal and pick what they'd like and could give; they're added to the draw, and the host sees them at the reveal (15 December) | Asked for |
+| G17 | One person per location (network address) can join a swap; the message says "location", never IP (15 December) | Asked for |
+| G18 | Up to 5 ideas each; the host sets how many votes each person has; live vote totals, most votes on top; votes can change until the draw, also by latecomers; then up to 3 to like and up to 3 to give (15 December) | Asked for |
+| G19 | The host names the occasion (default Secret Santa) (15 December) | Asked for |
+| G20 | Every member receives a different gift (15 December); this replaces "popular ones repeat" in G4 | Asked for |
+| G21 | Voting is required; each person may vote for up to as many gifts as there are players (the final list's size), replacing the host's fixed vote count from G18 (15 December) | Asked for |
+| G22 | Before voting, the host (organizer) checks the suggestions privately and can add, edit or remove them; only the finalized list is shown to everyone to vote on (15 December) | Asked for |
+| G13 | Only the host redraws, with no limit, also after the lock. A redraw changes everyone's recipient where possible and clears the Santa chat | Asked for |
+| G14 | The draw doesn't give away your Secret Santa (with 4 or more players; with 3 you can always work it out, and the game says so) | Decided |
+
+
+**Open question:** the gift is shown at the agree step and names only afterwards, so a redraw never exposes a name. The brief could also mean names are shown first and then agreed.
 
 ## Flow
 | Phase | Who acts | Ends when |
@@ -64,6 +97,34 @@ Anyone can join until the reveal (`meta.late`, `joined()` in `games/gifts.js`), 
 - A redraw may give you the same gift again.
 - Only the host redraws (`again`), with no limit, in `agree` or after the lock in `done`. Every redraw tries to give each giver a different recipient than before (not possible with 2 players), deletes all Santa chat, clears the moved and waiting-list marks, and returns to `agree`.
 - Nothing tells you a new message arrived unless you're looking at the page.
+
+## Decisions
+Decisions about this game only. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
+
+### D-06 Gift draws are agreed before names are shown
+The brief said names are shown "if all agree". Showing names first would let a redraw reveal who someone had. Players agree on the gift they'd give, and see the name once the draw locks. **Open:** the owner hasn't confirmed this yet.
+
+### D-12 No timer in Secret Gift Swap
+Choosing gifts and agreeing to a draw shouldn't be rushed, and the swap can last days.
+
+### D-13 A "no" to the gift draw waits until everyone has answered
+Acting on a "no" straight away gave the redrawer away: everyone who had said yes showed as done, so the redrawer was one of the few still "thinking". Now every answer looks the same to others ("done"). The owner later asked for the host to control redraws: the host sees only the number of noes, and only once everyone has answered, so watching the count can't single anyone out. A redraw after the lock deletes the chat, since the old threads belong to old pairs.
+
+### D-14 Gift draws aren't one big ring
+In one ring, the person you give to is never your Santa. That narrows down who your Santa is, which matters now that you can message them. The draw is any arrangement where nobody gets themselves, so pairs can give to each other. With 3 players, the only possible draws are rings, so you can always work out your Santa. The rules and the chat say so.
+
+### D-16 The Santa chat switch hides messages but keeps them
+The owner asked for the organiser to be able to turn the chat on and off. It's a game setting, and also a host button during the game, because a swap can run for days and the need may come up later. Turning it off hides the threads on the server (they aren't sent), rather than deleting them, so turning it back on loses nothing. Other games can offer mid-game switches by exporting `flip(g, key)` and listing them in `view().switches`.
+
+### D-19 Latecomers to a locked gift draw are spliced in, not redrawn
+Redrawing a locked swap would change everyone's recipient after they may have bought a gift. Instead one giver keeps their gift but gives it to the newcomer, and the newcomer takes over that giver's old recipient: at most two givers' recipients change, and no giver's gift does. Only givers who haven't chatted are moved, since an emptied thread would tell the recipient their Santa changed; if none is free, the newcomer waits. A 3-way move is used when possible so the moved giver can't infer the newcomer's pair.
+
+### D-20 One person per location uses a hashed address, and skips same-machine visits
+Asked for, to stop one person joining twice. Only a per-room salted hash is saved. Loopback is exempt so local testing works. People behind one office network or WSL port forwarding share an address and so only one of them can join: accepted, as the owner asked for it.
+
+## Open items
+From the [backlog](../backlog.md), scope `gifts`. Items scoped `all games` or `room` affect this game too.
+- [B-03](../backlog.md#b-03) Way back in for someone who switches device (a lost seat loses a Santa match)
 
 ## Ideas
 - A countdown to swap day on the `done` screen.

@@ -1,6 +1,20 @@
 # Truth or Lie
 
+| Status | Module | Colour | Players | Length |
+|---|---|---|---|---|
+| Live | `games/truth.js` | `#84a0ff` | 3–30 | 2 min per player |
+
 **The fun:** finding out which wild fact about a colleague is real, betting on it, and watching the votes before the answer.
+
+## Requirements
+| # | Requirement | From |
+|---|---|---|
+| T1 | Two truths and a lie, or two lies and a truth, as the team chooses; also a random mode | Asked for |
+| T2 | Players first hand in a list of truths and a list of lies (2 to 4 of each) | Asked for |
+| T3 | The game picks three of them at random | Asked for |
+| T4 | Others find the odd one out: 2 points for a right guess (or 3 if they said they were sure, and −1 if sure but wrong), 1 to the player for each person fooled | Decided |
+| T5 | One turn for everyone who handed in a list | Decided |
+| T6 | Votes are shown before the answer; awards for best lie detector and best poker face | Decided |
 
 ## Flow
 | Phase | Who acts | Ends when |
@@ -39,6 +53,13 @@ The person in the hot seat gets 1 point for every wrong guess. At the end: **Lie
 - Players who didn't hand in a list don't get a hot-seat turn, but still guess and score.
 - The person in the hot seat has nothing to do on their phone while others guess.
 - Statements aren't checked for quality, so "I am a human" works as a truth.
+
+## Decisions
+None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
+
+## Open items
+From the [backlog](../backlog.md), scope `truth`. Items scoped `all games` or `room` affect this game too.
+- None.
 
 ## Ideas
 - A "Guess who" mode: statements are shown without a name, and players guess both who wrote them and which is the lie.

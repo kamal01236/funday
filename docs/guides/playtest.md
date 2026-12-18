@@ -22,7 +22,7 @@ Real players find what tests can't: confusing words, slow moments, jokes that do
 4. Was it clear that your answers were anonymous?
 
 ## Turning notes into work
-Add each finding as a new row in [backlog.md](backlog.md). A bug that stopped a game is P1. Add a short entry below.
+Add each finding as a new item in [backlog.md](../backlog.md), with its scope. A bug that stopped a game is P1. Add a short entry below.
 
 ## Log
 

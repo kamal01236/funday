@@ -15,7 +15,7 @@ The rules for every word players see: rules text, buttons, messages, and the bui
 - Before anything that can't be undone, ask first and say what will be lost.
 
 ## Built-in content
-Openers (`games/story.js`), twists (`games/story.js`) and situations (`games/excuses.js`).
+Openers and twists (`games/story.js`), situations (`games/excuses.js`), and the content lists planned in the proposed games' sheets.
 - **Office life anyone recognises:** meetings, deploys, lunch, outings, appraisals. The team is international, so avoid in-jokes that need one country's culture to get.
 - **Punch at situations, not people:** nothing about appearance, age, gender, religion, health, nationality, caste or anyone's job security.
 - **Safe to say out loud at work,** with a manager in the room.
@@ -24,5 +24,5 @@ Openers (`games/story.js`), twists (`games/story.js`) and situations (`games/exc
 
 ## Checklist for a change
 - [ ] Rules text (`meta.rules`) matches what the code does
-- [ ] [requirements.md](requirements.md) and the game's sheet in [games/](games/) are updated
+- [ ] The game's sheet in [games/](../games/README.md) is updated, including its Requirements
 - [ ] It reads well on a 390-pixel-wide phone (check the `npm run e2e` screenshots)

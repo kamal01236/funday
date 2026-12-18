@@ -1,8 +1,10 @@
-# Requirements
+# Rooms, lobby and what every game shares
 
-Source: the project owner's brief, 11 December 2026. "Asked for" is from the brief. "Decided" fills a gap and can be changed.
+Read this to work on anything that isn't one game's rules: joining, the lobby, the host's powers, the rules screen, "What's next?", or a feature that every game gets. A single game's rules are in its sheet in [../games/](../games/).
 
-## The site
+Source: the project owner's brief, 11 December 2026, plus later requests (dated). "Asked for" is from the owner. "Decided" fills a gap and can be changed.
+
+## Requirements
 
 | # | Requirement | From |
 |---|---|---|
@@ -17,76 +19,26 @@ Source: the project owner's brief, 11 December 2026. "Asked for" is from the bri
 | S9 | Works on phones and laptops | Decided |
 | S10 | Emoji reactions for everyone, an optional turn timer, progress, confetti: "more interactive and fun" (14 December) | Asked for, details decided |
 
-## Story Gone Wrong
+## A game's life
 
-Asked for by name only, so all rules are decided.
+0. In the lobby the host picks a game from small tickets; everyone sees the pick, its settings and its rules. Other players can tap a ticket to say they'd like to play it (`wish`, shown as ♥ counts, cleared when a game starts).
+1. The host starts. `start()` builds the state and the current players get seats. First comes a rules screen (`room.intro`, step `<run>.ready`, view `{phase: 'intro', ready}`): each player taps "I'm ready" and the game begins once all have, or when the host presses "Start now". Moves and the turn timer wait until then ([D-24](decisions.md#d-24-every-game-opens-with-a-shared-rules-screen)).
+2. A player moves. `act()` validates and records it.
+3. If `waiting()` is empty, `next()` runs at once. If it's `null`, the host presses the button.
+4. Every connected player gets a fresh `view()`.
+5. Phase `end` shows results, then "What's next?": the host can play the same game again (straight to the rules screen, same settings), pick another ticket (back to the lobby with it chosen), or go back to the lobby. Everyone else can tap a ticket to say what they'd like next. Played games carry a "Played" stamp (`room.played`).
 
-1. Everyone starts a different story from a given opening line.
-2. Each turn stories pass on; a player sees only the previous line.
-3. From turn 2, each player gets a twist to include. It isn't checked by the game.
-4. Lines per story: 3 to 6 (default 4), never more than the number of players. If the host skips someone, a filler line is added.
-5. The host reveals stories one line at a time to read aloud.
-6. Everyone votes for the best story (not the one they started) and best line (not their own).
-7. A story vote is 1 point to each of its writers; a line vote is 2 points to its writer. Authors are revealed at the end.
+`step` is `<run>.<n>`: which game in this room, and which step of it. Moves carry the step they were made in, so late or double clicks are rejected.
 
-## Secret Gift Swap
+Each game's phases are in its sheet, under "Flow".
 
-| # | Requirement | From |
-|---|---|---|
-| G1 | Fixed amount per gift (default ₹500) | Asked for |
-| G2 | The team types gift ideas anonymously (up to 3 each) | Asked for |
-| G3 | Then a vote (up to 3 each), and gifts are sorted by the result | Asked for |
-| G4 | The final list is the top gifts, one per player; with too few ideas the draw waits for more (see G20) | Decided |
-| G5 | Each player privately picks what they want (up to 3) and what they can give | Asked for |
-| G6 | Gifts and people are matched at random, fitting picks where possible; nobody draws themselves | Asked for (picks), decided (matching) |
-| G7 | Everyone must agree before names are shown; once everyone has answered, the host sees how many said no, never who, and only the host can redraw | Asked for |
-| G8 | The host can lock the draw without people who haven't answered | Decided |
-| G9 | Each giver then sees only their own recipient, like online Secret Santa | Asked for |
-| G10 | The host can reveal all pairs after swap day; only the host sees them, other players see only their own pair (15 December) | Asked for |
-| G11 | Each player can leave a note for their Secret Santa, such as a size | Decided |
-| G12 | Givers and receivers can message each other anonymously until the reveal | Decided |
-| G15 | The organiser (host) can turn the Santa chat on or off, as a setting and at any time during the game (14 December) | Asked for |
-| G16 | People can join a running swap until the reveal and pick what they'd like and could give; they're added to the draw, and the host sees them at the reveal (15 December) | Asked for |
-| G17 | One person per location (network address) can join a swap; the message says "location", never IP (15 December) | Asked for |
-| G18 | Up to 5 ideas each; the host sets how many votes each person has; live vote totals, most votes on top; votes can change until the draw, also by latecomers; then up to 3 to like and up to 3 to give (15 December) | Asked for |
-| G19 | The host names the occasion (default Secret Santa) (15 December) | Asked for |
-| G20 | Every member receives a different gift (15 December); this replaces "popular ones repeat" in G4 | Asked for |
-| G21 | Voting is required; each person may vote for up to as many gifts as there are players (the final list's size), replacing the host's fixed vote count from G18 (15 December) | Asked for |
-| G22 | Before voting, the host (organizer) checks the suggestions privately and can add, edit or remove them; only the finalized list is shown to everyone to vote on (15 December) | Asked for |
-| G13 | Only the host redraws, with no limit, also after the lock. A redraw changes everyone's recipient where possible and clears the Santa chat | Asked for |
-| G14 | The draw doesn't give away your Secret Santa (with 4 or more players; with 3 you can always work it out, and the game says so) | Decided |
-
-**Open question:** the gift is shown at the agree step and names only afterwards, so a redraw never exposes a name. The brief could also mean names are shown first and then agreed.
-
-## Truth or Lie
-
-| # | Requirement | From |
-|---|---|---|
-| T1 | Two truths and a lie, or two lies and a truth, as the team chooses; also a random mode | Asked for |
-| T2 | Players first hand in a list of truths and a list of lies (2 to 4 of each) | Asked for |
-| T3 | The game picks three of them at random | Asked for |
-| T4 | Others find the odd one out: 2 points for a right guess (or 3 if they said they were sure, and −1 if sure but wrong), 1 to the player for each person fooled | Decided |
-| T5 | One turn for everyone who handed in a list | Decided |
-| T6 | Votes are shown before the answer; awards for best lie detector and best poker face | Decided |
-
-## The Excuse Awards
-
-| # | Requirement | From |
-|---|---|---|
-| E1 | Make up excuses and award the best | Asked for |
-| E2 | Different reasons or team contexts: built-in situations, plus the host's own | Asked for |
-| E3 | Excuses are anonymous until the awards | Decided |
-| E4 | Three awards per round: most believable, most creative, most likely to backfire | Decided |
-| E5 | One point per vote, no voting for yourself, ties share the award; 1, 2, 3 or 5 rounds (default 3) | Decided |
-| E6 | Optional wild-card rule each round; awards revealed one at a time; the host can rename awards | Decided |
-
-## Clip Club
-
-| # | Requirement | From |
-|---|---|---|
-| C1 | Each player sets a YouTube video with a start and end time, 90 seconds at most | Asked for |
-| C2 | Once everyone has saved, the clips play one by one on every device, and players react | Asked for |
-| C3 | Any favourite: a song, a joke, a line of dialogue, a film scene; the host can narrow it with a theme | Asked for / Decided |
-| C4 | Clips play anonymously; everyone guesses whose it is (2 points), and the owner defends it at the reveal | Decided (improvised) |
-| C5 | Reactions: Loved it, Made me laugh, Didn’t see that coming, Not for me; each “Loved it” is 1 point to the owner | Decided |
-| C6 | Embedded through youtube-nocookie.com; only that domain is allowed to frame in the page | Decided |
+## Shared by every game
+- **Moving on:** a phase ends as soon as everyone still playing has acted. The host can always continue without the rest.
+- **Timer:** optional turn timer (`games/timer.js`) in games that list phases in `meta.timed`, with a multiplier for each. When it runs out, the game moves on as if the host had continued. The server keeps the deadline, so a refresh doesn't reset it ([D-10](decisions.md#d-10-the-server-runs-the-turn-timer)).
+- **Reactions:** anyone in the room can send 😂 😮 👏 🔥 💀 ❤️ at any time. They float up on everyone's screen with the sender's name, and are never saved ([D-09](decisions.md#d-09-reactions-are-broadcast-once-and-never-saved)).
+- **Progress:** while people are acting, everyone sees "3 of 5 done". If a game keeps an author secret, the author must still act (as in Clip Club), or the "done" list gives them away.
+- **Confetti** at every game's end, unless the device asks for reduced motion.
+- **Leaving:** someone who leaves stops being waited for. If fewer than 2 players are left, the game ends, unless it's already over.
+- **Late joiners** watch until the next game, unless the game sets `meta.late` (Secret Gift Swap).
+- **Mid-game switches:** a game can export `flip(g, key)` and list switches in `view().switches`; the host sees a button for each.
+- **Points** reset with every game; there's no scoreboard across games yet ([B-07](../backlog.md#b-07)).

@@ -26,7 +26,7 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - Gift swap: the reveal shows all pairs to the host only; other players see just their own pair (15 December 2026)
 
 - Optional Google AdSense side rails on wide screens (D-22), and test-then-deploy to Fly.io from GitHub Actions (D-23)
-- Room experience (18 December 2026): the lobby shows who's here as avatars and the games as small tickets (the host picks; others tap ♥ to say what they'd like); every game opens with a rules screen and "I'm ready" (D-24); the results end with "What's next?": play again or pick the next ticket; "Open a room" on the home screen to choose the game together
+- Room experience (18 December 2026): the lobby shows who's here as avatars and the games as small tickets (the host picks; others tap ♥ to say what they'd like); every game opens with a rules screen and "I'm ready" (D-24); the results end with "What's next?": play again or pick the next ticket
 
 ## Not tested yet
 - `make share`, which needs Windows admin, and joining from a second computer
@@ -46,7 +46,7 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - **Fly.io sleeps when idle.** The machine stops once nobody is connected, so the first visit after a quiet spell waits a few seconds while it starts. Rooms survive on the volume. Limits per address: 10 new rooms an hour, 40 joins per 10 minutes, 240 actions a minute; 500 rooms in all.
 
 ## To decide
-- Secret Gift Swap: agree before or after names are shown? (See the open question in [requirements.md](requirements.md).)
+- Secret Gift Swap: agree before or after names are shown? (See D-06 and the open question in [games/gifts.md](games/gifts.md#requirements).)
 
 ## Next
-Improvements, with priorities and finish lines, are in [backlog.md](backlog.md).
+Planned work, with scope, priorities, finish lines and build order, is in [backlog.md](backlog.md), including seven proposed new games ([games/README.md](games/README.md#proposed)).

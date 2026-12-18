@@ -48,7 +48,7 @@ function home(msg) {
   document.title = 'Fun Day: team games';
   app.innerHTML = `<header class="top">${brand}</header><main>
     <div class="hero">
-      <div><h1>Pick a game. Share the code. Play.</h1><p>Five quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p><p class="later">Not sure yet? <button class="btn night" data-do="create" data-id="">Open a room</button> and choose together.</p></div>
+      <div><h1>Pick a game. Share the code. Play.</h1><p>Five quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p></div>
       <form class="stub" data-form="find"><label for="code">Got a code?</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn main">Join game</button></form>
     </div>
     <div class="tickets">${games.map((g) => `<article class="ticket" data-game="${g.id}"><div><h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p class="meta">${g.min}+ players, ${esc(g.time)}</p><details><summary>How to play</summary>${rules(g)}</details></div><div class="tear"><button class="btn main" data-do="create" data-id="${g.id}" aria-label="Start ${esc(g.name)}">Start</button></div></article>`).join('')}</div>
@@ -279,7 +279,7 @@ function lobby(g) {
   }).join('');
   const short = g.min - S.players.length;
   return `${h2(host ? 'Pick a game' : `Up next: ${esc(g.name)}`, `Room ${esc(S.code)} · ${n(S.players.length, 'player')} in`)}
-    <ul class="crowd" aria-label="Who’s here">${crowd}<li><button type="button" class="invite" data-do="copy"><span class="av" aria-hidden="true">+</span><span>Invite</span></button></li></ul>
+    <ul class="crowd" aria-label="Who’s here">${crowd}</ul>
     <p>${host ? 'Tap a ticket to choose. Everyone sees your choice and its rules.' : 'The host chooses. Tap a ticket to say what you’d like to play.'}</p>
     ${minis(host ? 'Choose a game' : 'Say what you’d like to play')}
     <section class="chosen${switched ? ' new' : ''}" aria-labelledby="chosen"><h3 id="chosen">${esc(g.name)}</h3><p>${esc(g.blurb)}</p><p class="hint">${g.min}+ players · ${esc(g.time)}${short > 0 ? ` · ${n(short, 'more player')} needed` : ''}</p>
@@ -464,7 +464,6 @@ const keepPairs = () => S.game !== 'gifts' || S.view?.phase !== 'end' || confirm
 const clicks = {
   create(id) {
     const g = gameOf(id);
-    if (!g) return askName({ title: 'Open a room', text: 'You’ll be the host. Share the code, then pick a game once your team is in.', button: 'Open room', submit: (name) => api('/rooms', { name, game: games[0].id }) });
     askName({ title: g.name, game: id, text: 'You’ll be the host. We’ll give you a code to share.', button: 'Create room', submit: (name) => api('/rooms', { name, game: id }) });
   },
   copy,

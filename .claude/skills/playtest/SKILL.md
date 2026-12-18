@@ -15,7 +15,7 @@ description: Check that Fun Day still plays end to end and looks right, or turn 
 3. Report what you found, newest problem first, with the screenshot name.
 
 ## Notes from a real session
-1. Add an entry to the log in `docs/playtest.md`, using its template.
-2. Turn each problem or request into a row in `docs/backlog.md`, with a new ID, a priority (a bug that stopped a game is P1), a size, and a "Done when".
+1. Add an entry to the log in `docs/guides/playtest.md`, using its template.
+2. Turn each problem or request into a backlog item, as the `plan-change` skill does: a new ID, a scope, a priority (a bug that stopped a game is P1), a size, and a "Done when".
 3. Add the backlog IDs to the log entry.
 4. Tell the owner which new P1 items there are.

@@ -83,7 +83,7 @@ const HEADERS = {
   'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; frame-src https://www.youtube-nocookie.com; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
 };
-// Google AdSense side rails: off unless ADSENSE_CLIENT (ca-pub-…) is set. See docs/decisions.md.
+// Google AdSense side rails: off unless ADSENSE_CLIENT (ca-pub-…) is set. See D-22 in docs/platform/decisions.md.
 const ADS = /^ca-pub-\d{10,20}$/.test(process.env.ADSENSE_CLIENT || '') ? {
   client: process.env.ADSENSE_CLIENT,
   left: (process.env.ADSENSE_SLOT_LEFT || '').replace(/\D/g, ''),

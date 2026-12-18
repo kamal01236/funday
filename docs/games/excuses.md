@@ -1,6 +1,20 @@
 # The Excuse Awards
 
+| Status | Module | Colour | Players | Length |
+|---|---|---|---|---|
+| Live | `games/excuses.js` | `#ffc93c` | 3–30 | 3 min per round |
+
 **The fun:** everyone talking their way out of the same awkward work moment, under a wild-card rule, then a mini awards ceremony.
+
+## Requirements
+| # | Requirement | From |
+|---|---|---|
+| E1 | Make up excuses and award the best | Asked for |
+| E2 | Different reasons or team contexts: built-in situations, plus the host's own | Asked for |
+| E3 | Excuses are anonymous until the awards | Decided |
+| E4 | Three awards per round: most believable, most creative, most likely to backfire | Decided |
+| E5 | One point per vote, no voting for yourself, ties share the award; 1, 2, 3 or 5 rounds (default 3) | Decided |
+| E6 | Optional wild-card rule each round; awards revealed one at a time; the host can rename awards | Decided |
 
 ## Flow
 | Phase | Who acts | Ends when |
@@ -37,6 +51,13 @@
 - With 3 players, each person has only 2 excuses to choose from.
 - Excuses that didn't win stay anonymous forever. Some teams would like to see all the authors.
 - With wild cards on, a word limit can make the "most creative" award hard to win.
+
+## Decisions
+None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
+
+## Open items
+From the [backlog](../backlog.md), scope `excuses`. Items scoped `all games` or `room` affect this game too.
+- [B-08](../backlog.md#b-08) Host's own content in every game
 
 ## Ideas
 - Packs of situations: remote work, client projects, team outings ([B-08](../backlog.md#b-08)).

@@ -7,6 +7,10 @@ description: Add a new game to Fun Day, or add a phase or setting to an existing
 
 Agree the rules first: what each player does in each phase, what's secret, how scoring works, and what happens when someone is slow or leaves.
 
+- If the game has a sheet in `docs/games/<id>.md` (status Proposed), that's the design: read it, the backlog item it names, and the sheet of the game it says to copy. Ask the owner its "Open questions" before building.
+- If not, copy `docs/games/_template.md` to `docs/games/<id>.md` and fill it in first (or use the `plan-change` skill).
+- Read `docs/platform/rooms.md` only if the game needs a platform change.
+
 ## 1. Server: `games/<id>.js`
 
 Copy the closest existing game: `excuses.js` (write, vote, score), `truth.js` (one player at a time), `story.js` (pass it on), `gifts.js` (private results).
@@ -35,4 +39,7 @@ Register it in the `games` object in `rooms.js`.
 - `test/games.test.js`: a full play-through, an assertion that secrets don't leak mid-game, and bad input.
 - `tools/e2e.mjs`: play it in the browser.
 - Run `npm test` and `npm run e2e`, then look at the screenshots at desktop and phone width.
-- Update `docs/requirements.md` and `docs/roadmap.md`.
+- Update the sheet: status Live, delete "Open questions" and "Build notes", and fix anything the build changed.
+- `docs/games/README.md`: move the row from "Proposed" to "Live".
+- `docs/backlog.md`: delete the item; `docs/roadmap.md`: add a line under "Done" and update the game count.
+- `CLAUDE.md` and `docs/guides/testing.md` if the number of games in the e2e test changed.
