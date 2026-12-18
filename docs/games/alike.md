@@ -2,7 +2,7 @@
 
 | Status | Module | Colour | Players | Length |
 |---|---|---|---|---|
-| Proposed ([B-18](../backlog.md#b-18)) | `games/alike.js` | `#b8e35a` (check contrast) | 3–30 | 30 s per question |
+| Live | `games/alike.js` | `#b8e35a` | 3–30 | 30 s per question |
 
 **The fun:** you don't say what you think, you guess what everyone else thinks, then the reveal shows how well you know your team.
 
@@ -40,26 +40,19 @@ Running totals during `pick` would make it trivial, so the server sends none.
 - `questions`: 5, 10 (default) or 15
 - `timer`: 20 s (default), 30 s, 45 s or none, for `pick`
 - `custom`: the host's own questions, one per line as `Question? | option | option | option`
-- Built-in content: `QUESTIONS`, about 50 light office and everyday questions (“Best length for a meeting? 15 min | 30 min | 45 min | No meeting”). Follow [content-style.md](../guides/content-style.md).
+- Built-in content: `QUESTIONS`, 40 light office and everyday questions (“Best length for a meeting? 15 min | 30 min | 45 min | No meeting”). Follow [content-style.md](../guides/content-style.md).
 
 ## Weak spots
 - With 3 players, a 1–1–1 split means everyone ties and scores.
-- Players may pick their own view out of habit. The heading on every question should say “What will most people pick?”.
+- Players may pick their own view out of habit. Every question says “What will most people pick?”.
 
 ## Decisions
 None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
 
 ## Open items
 From the [backlog](../backlog.md), scope `alike`. Items scoped `all games` or `room` affect this game too.
-- [B-18](../backlog.md#b-18) Build Think Alike
-
-## Open questions
-- Add a second pick, “what do *you* think?”, to show the gap between the team's guess and its real view? It doubles the taps.
-
-## Build notes
-- The simplest game so far: one phase that repeats. Copy the vote part of `games/excuses.js`.
-- No platform changes needed.
-- Tests: no totals before everyone has picked; tie scoring; picks can change until the phase ends.
+- None.
 
 ## Ideas
 - Good warm-up before a longer game; suggest it first in the lobby.
+- A second pick, “what do *you* think?”, to show the gap between the team’s guess and its real view (doubles the taps).

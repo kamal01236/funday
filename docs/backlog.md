@@ -33,25 +33,17 @@ Say it in plain words, such as “every game should have a 10-second countdown b
 | [B-11](#b-11) | Keep Story Gone Wrong short for big groups | `story` | ready | P3 | M | B-14 |
 | [B-13](#b-13) | Accessibility review | `all games` | ready | P2 | S | — |
 | [B-14](#b-14) | Playtest with 8 or more people | `all games` | blocked (owner) | P1 | S | — |
-| [B-15](#b-15) | New game: Odd One Out | `odd` | proposed | P2 | M | — |
-| [B-16](#b-16) | New game: Fake Definitions | `define` | proposed | P2 | M | — |
-| [B-17](#b-17) | New game: Who Wrote That? | `who` | proposed | P2 | S | — |
-| [B-18](#b-18) | New game: Think Alike | `alike` | proposed | P2 | S | — |
-| [B-19](#b-19) | New game: Emoji Riddles | `emoji` | proposed | P3 | M | — |
-| [B-20](#b-20) | New game: Host Quiz | `quiz` | proposed | P3 | M | B-22 |
-| [B-21](#b-21) | New game: Draw It On | `sketch` | proposed | P3 | L | — |
-| [B-22](#b-22) | The host can sit out a game | `room` | proposed | P3 | M | — |
 
 ## Build order
 
 A proposal; the owner reorders it. Within a wave, top first.
 
 1. **Before the next team event:** B-03, B-04, B-14.
-2. **Soon:** B-02, B-13. Then the approved new games, cheapest first: B-18, B-17, B-15, B-16.
-3. **Later:** B-08, B-22, B-20, B-19, B-07, B-11, B-21.
+2. **Soon:** B-02, B-13, B-08.
+3. **Later:** B-07, B-11.
 
 **Ordering rules**
-- An item that changes what every game must do (`all games`) goes before new games when it's wanted soon, so new games are built once instead of changed later. B-08 and B-07 are the ones to decide on before building several new games.
+- An item that changes what every game must do (`all games`) goes before new games when it's wanted soon, so new games are built once instead of changed later. B-07 (scoreboard) touches all twelve games.
 - An item goes after anything in its “Depends on”.
 - Each new game is its own item, so one can be built, played and judged before the next.
 
@@ -80,7 +72,7 @@ A proposal; the owner reorders it. Within a wave, top first.
 ### B-08
 **The host's own content in every game.** Openers and twists in Story Gone Wrong, like the situations already in Excuse Awards.
 - Done when: the host can add content in the lobby, and it's used first; there's a length limit; [guides/content-style.md](guides/content-style.md) is followed for any new built-in content.
-- Notes: most proposed games already plan a `custom` setting; doing this first sets one pattern for all of them.
+- Notes: Story Gone Wrong is the one game left without a `custom` setting; Excuse Awards, Think Alike, Who Wrote That?, Odd One Out and Fake Definitions have one.
 
 ### B-11
 **Keep Story Gone Wrong short for big groups.**
@@ -91,36 +83,3 @@ A proposal; the owner reorders it. Within a wave, top first.
 
 ### B-14
 **Playtest with 8 or more people.** Use [guides/playtest.md](guides/playtest.md). File what comes out as new backlog items.
-
-### B-15
-**New game: Odd One Out.** Same secret word for all but one; one-word clues, then a vote. Design: [games/odd.md](games/odd.md).
-- Done when: it plays end to end in `npm test` and `npm run e2e`; the other word and the odd player never leak before the reveal; the sheet's open questions are answered; the sheet's status is Live.
-
-### B-16
-**New game: Fake Definitions.** Fake meanings for a real word, vote for the real one. Design: [games/define.md](games/define.md).
-- Done when: as B-15, and the built-in words' meanings have been checked against a dictionary.
-
-### B-17
-**New game: Who Wrote That?** Anonymous answers to personal prompts; guess the author. Design: [games/who.md](games/who.md).
-- Done when: as B-15, and a test proves the author can't be spotted through the “done” list.
-
-### B-18
-**New game: Think Alike.** Pick what most of the team will pick. Design: [games/alike.md](games/alike.md).
-- Done when: as B-15, and no totals reach anyone before everyone has picked.
-
-### B-19
-**New game: Emoji Riddles.** Titles in emojis, race to solve. Design: [games/emoji.md](games/emoji.md).
-- Done when: as B-15, and close spellings are accepted as the sheet describes.
-
-### B-20
-**New game: Host Quiz.** The host's own timed quiz. Design: [games/quiz.md](games/quiz.md).
-- Done when: as B-15, and the right answer reaches only the host before the reveal.
-
-### B-21
-**New game: Draw It On.** Phrase, drawing, description, passed on. Design: [games/sketch.md](games/sketch.md).
-- Done when: as B-15, drawing works with a finger on iOS and Android without scrolling the page, and a 30-player game's saved state is under 1 MB.
-
-### B-22
-**The host can sit out a game.** The host runs it without a seat: not waited for, no score.
-- Done when: a game can set `meta.hostSitsOut` (or the host can choose it in the lobby); `waiting()` never includes the host; the host still has every host button; tests cover it.
-- Notes: needed by Host Quiz (B-20). Could also suit an organiser who only runs a gift swap.

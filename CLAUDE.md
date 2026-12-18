@@ -20,7 +20,7 @@ The full map is [docs/README.md](docs/README.md).
 - `make`: list the WSL commands (`make start`, `make deploy`, `make share`…). Calls Node directly, because the owner's WSL has no Linux npm
 - `npm start`: run on http://localhost:3000 (`PORT` and `DATA_DIR` can be overridden)
 - `npm test`: game rules and secrecy tests
-- `npm run e2e`: plays all five games in headless Edge or Chrome with three players (`BROWSER_PATH` overrides the browser, `SHOTS` sets the screenshot folder)
+- `npm run e2e`: plays all twelve games in headless Edge or Chrome with three players, four for Odd One Out and Draw It On (`BROWSER_PATH` overrides the browser, `SHOTS` sets the screenshot folder)
 
 The app runs on Node 18 (the version in the owner's WSL). The e2e script needs Node 22 or later and runs on Windows.
 

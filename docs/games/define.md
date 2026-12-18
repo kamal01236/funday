@@ -2,7 +2,7 @@
 
 | Status | Module | Colour | Players | Length |
 |---|---|---|---|---|
-| Proposed ([B-16](../backlog.md#b-16)) | `games/define.js` | `#c3a6ff` (check contrast) | 3–30 | 3 min per word |
+| Live | `games/define.js` | `#c3a6ff` | 3–30 | 3 min per word |
 
 **The fun:** writing a meaning so believable that colleagues pick it over the real one, then seeing who fell for whose.
 
@@ -44,28 +44,22 @@
 ## Settings and content
 - `rounds`: 1, 2, 3 or 5 (default 3)
 - `timer`: none (default) up to 2 minutes, for `write` and `vote`
-- `custom`: the host's own words, one per line as `word: real meaning`, used first
-- Built-in content: `WORDS`, about 40 real, little-known English words with short, accurate meanings, checked against a dictionary. Nothing rude or that could embarrass someone. Follow [content-style.md](../guides/content-style.md).
+- `custom`: the host's own words, one per line as `word: real meaning`, used first. A secret setting ([D-25](../platform/decisions.md)): only the host sees it, and only in the lobby
+- Built-in content: `WORDS`, 40 real, little-known English words with short meanings. Check any new one against a dictionary before adding it. Nothing rude or that could embarrass someone. Follow [content-style.md](../guides/content-style.md).
 
 ## Weak spots
 - Someone who knows the word wins easily. They can still play by writing a fake.
 - Phone autocorrect can turn the shown word into another, which hints at the meaning. That's accepted.
 - With 3 players, the list has only 3 choices.
+- A host who adds their own words knows the meanings, and still plays.
 
 ## Decisions
 None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
 
 ## Open items
 From the [backlog](../backlog.md), scope `define`. Items scoped `all games` or `room` affect this game too.
-- [B-16](../backlog.md#b-16) Build Fake Definitions
-
-## Open questions
-- Office jargon pack (“synergy”, “deliverable”) as a second content set, where the real meaning is a funny corporate one?
-
-## Build notes
-- Copy `games/excuses.js` (write, vote, reveal per round, host's own content first).
-- No platform changes needed.
-- Tests: the real meaning and authors don't leak before `reveal`; a player's own fake isn't on their list; list order isn't hand-in order; scoring.
+- None.
 
 ## Ideas
 - A “Bluff bonus”: a fake that gets more votes than the real meaning scores double.
+- An office jargon pack (“synergy”, “deliverable”) where the real meaning is a funny corporate one.

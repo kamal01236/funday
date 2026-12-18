@@ -4,7 +4,7 @@ Why the shared parts (server, rooms, hosting) are the way they are. A decision a
 
 **Adding one:** take the next free ID (below), add a row to the index, and write the entry here if it's about the platform, or in the game's sheet if it's about one game. Don't edit old entries: replace them with a new one and mark the old one "Replaced by D-xx".
 
-**Next free ID: D-25**
+**Next free ID: D-28**
 
 | ID | Date | Decision | Where |
 |---|---|---|---|
@@ -32,6 +32,9 @@ Why the shared parts (server, rooms, hosting) are the way they are. A decision a
 | D-22 | 2026-12-18 | Ads are off unless configured, and only on wide home screens | here |
 | D-23 | 2026-12-18 | Deploys go through GitHub Actions | here |
 | D-24 | 2026-12-18 | Every game opens with a shared rules screen | here |
+| D-25 | 2026-12-18 | Secret settings reach only the host, and only while they aren't playing | here |
+| D-26 | 2026-12-18 | A game can let the host run it without a seat | here |
+| D-27 | 2026-12-18 | Draw It On: stars during the show, not a vote at the end | [sketch](../games/sketch.md#decisions) |
 
 ### D-01 Run on a server
 Secret gift pairs, lies and anonymous authors must not reach other players' browsers, where developer tools would show them. A server can send each player only their own view.
@@ -77,3 +80,9 @@ Each push to `main` runs `npm test` and then `flyctl deploy --strategy immediate
 
 ### D-24 Every game opens with a shared rules screen
 The owner asked for the rules to be shown to everyone when the host starts a game. Starting now shows a rules screen first; players tap "I'm ready", and the game begins when all have. The host can press "Start now" so one slow reader doesn't hold up the room, and "Play again" shows the rules again, since it's a short read. The step is `<run>.ready` while it shows, so a double click on "Start now" can't skip the first turn, and the turn timer starts only when the game does. Players can also say which game they'd like next, with ♥ counts on the tickets; it's a hint to the host, not a vote, so the host still decides.
+
+### D-25 Secret settings reach only the host, and only while they aren't playing
+Every player gets the room's settings, to show them as chips on the rules screen. Some settings are answers: a host's own word pairs in Odd One Out, real meanings in Fake Definitions, the quiz questions. An option marked `secret: true` is left out of everyone's view except the host's, and the host sees it only in the lobby, or during a game they run without a seat (`room.master`, set at the start; `optsFor()` in `rooms.js`). Anyone who becomes host mid-game, seated or a latecomer, doesn't get it.
+
+### D-26 A game can let the host run it without a seat
+Host Quiz needs a quizmaster who knows the answers and isn't scored. A game sets `meta.hostSitsOut`; the host then gets no seat, so they're never waited for and never scored, and `view()` gets `isHost` to show them the answers. `room.master` records that host at the start; `isHost` is true only for them, so a latecomer who takes over as host isn't treated as the quizmaster. `meta.min` counts the host. The game's `start()` now runs before the room changes, so bad settings (such as an unreadable quiz line) leave the room as it was.

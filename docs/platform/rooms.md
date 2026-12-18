@@ -40,5 +40,7 @@ Each game's phases are in its sheet, under "Flow".
 - **Confetti** at every game's end, unless the device asks for reduced motion.
 - **Leaving:** someone who leaves stops being waited for. If fewer than 2 players are left, the game ends, unless it's already over.
 - **Late joiners** watch until the next game, unless the game sets `meta.late` (Secret Gift Swap).
+- **Host sits out:** a game can set `meta.hostSitsOut` (Host Quiz). The host then has no seat: never waited for, never scored, still has every host button, and the side list says “running it” ([D-26](decisions.md)).
+- **Secret settings:** an option marked `secret: true` (a host's own answers) reaches only the host in the lobby, and during a game only the host who runs it without playing (`room.master`), never someone who becomes host later ([D-25](decisions.md)).
 - **Mid-game switches:** a game can export `flip(g, key)` and list switches in `view().switches`; the host sees a button for each.
 - **Points** reset with every game; there's no scoreboard across games yet ([B-07](../backlog.md#b-07)).

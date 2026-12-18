@@ -2,7 +2,7 @@ const app = document.getElementById('app');
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const list = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`);
-const n = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+const n = (count, word) => `${count} ${word}${count === 1 ? '' : /(s|ch|sh|x)$/.test(word) ? 'es' : 's'}`;
 const store = {
   get: (k) => { try { return localStorage.getItem(`funday:${k}`); } catch { return null; } },
   set: (k, v) => { try { v === null ? localStorage.removeItem(`funday:${k}`) : localStorage.setItem(`funday:${k}`, v); } catch { /* private mode */ } },
@@ -48,7 +48,7 @@ function home(msg) {
   document.title = 'Fun Day: team games';
   app.innerHTML = `<header class="top">${brand}</header><main>
     <div class="hero">
-      <div><h1>Pick a game. Share the code. Play.</h1><p>Five quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p></div>
+      <div><h1>Pick a game. Share the code. Play.</h1><p>${games.length} quick games for your team. No sign-up: everyone joins from their own phone or laptop.</p></div>
       <form class="stub" data-form="find"><label for="code">Got a code?</label><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" required><button class="btn main">Join game</button></form>
     </div>
     <div class="tickets">${games.map((g) => `<article class="ticket" data-game="${g.id}"><div><h2>${esc(g.name)}</h2><p>${esc(g.blurb)}</p><p class="meta">${g.min}+ players, ${esc(g.time)}</p><details><summary>How to play</summary>${rules(g)}</details></div><div class="tear"><button class="btn main" data-do="create" data-id="${g.id}" aria-label="Start ${esc(g.name)}">Start</button></div></article>`).join('')}</div>
@@ -165,6 +165,7 @@ function render() {
   if (fresh) { ui = { step: S.step, scene }; for (const k of Object.keys(drafts)) if (!k.startsWith(`${S.step}|`)) delete drafts[k]; }
   setHTML($('#notice'), notice());
   setHTML($('#stage'), stage(g));
+  paint();
   mountClip();
   setHTML($('#controls'), controls(g));
   setHTML($('#side'), side());
@@ -188,7 +189,7 @@ function mountClip(again) {
   el.innerHTML = src ? `<iframe src="${esc(src)}" title="The clip" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>` : '';
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const redrawStage = () => setHTML($('#stage'), stage(gameOf(S.game)));
+const redrawStage = () => { setHTML($('#stage'), stage(gameOf(S.game))); paint(); };
 function notice() {
   let h = S.notice ? `<div class="banner">${esc(S.notice)}</div>` : '';
   if (S.hostAway && !S.me.host) h += '<div class="banner">The host is offline.<button class="btn" id="claim" data-do="claim">Become host</button></div>';
@@ -197,7 +198,7 @@ function notice() {
 function side() {
   return `<h2>${n(S.players.length, 'player')}</h2><ul class="people">${S.players.map((p) => {
     const reading = S.view?.phase === 'intro';
-    const tags = [p.id === S.me.id && 'you', p.host && 'host', !p.online && 'offline', !p.seated && 'next game', S.waiting && p.seated && (p.todo ? (reading ? 'reading…' : 'thinking…') : (reading ? 'ready' : 'done'))].filter(Boolean).join(', ');
+    const tags = [p.id === S.me.id && 'you', p.host && 'host', !p.online && 'offline', !p.seated && (p.host && gameOf(S.game).hostSitsOut ? 'running it' : 'next game'), S.waiting && p.seated && (p.todo ? (reading ? 'reading…' : 'thinking…') : (reading ? 'ready' : 'done'))].filter(Boolean).join(', ');
     return `<li class="${p.online ? '' : 'off'}">${avatar(p)}<span>${esc(p.name)}</span><span class="tag">${tags}</span>${S.me.host && p.id !== S.me.id ? `<button data-do="kick" data-id="${p.id}" id="kick-${p.id}" aria-label="Remove ${esc(p.name)}">Remove</button>` : ''}</li>`;
   }).join('')}</ul><button class="link" id="leave" data-do="leave">Leave room</button>`;
 }
@@ -235,8 +236,9 @@ const champs = (rows) => (rows[0]?.score ? `${esc(list(rows.filter((r) => r.scor
 const pickBtn = (kind, id, on, label, dis) => `<button type="button" class="pickme" id="${kind}-${id}" data-do="${kind}" data-id="${id}" aria-pressed="${!!on}" ${dis ? 'disabled' : ''}>${label}</button>`;
 
 function stage(g) {
+  arts = [];
   if (!S.playing) return lobby(g);
-  if (!S.me.seated) return `${h2('You’re in the next game')}<p>This one started before you joined. Stay here and you’ll be dealt in when the host starts again.</p>`;
+  if (!S.me.seated && !(S.me.host && g.hostSitsOut)) return `${h2('You’re in the next game')}<p>This one started before you joined. Stay here and you’ll be dealt in when the host starts again.</p>`;
   if (S.view.phase === 'intro') return intro(g);
   return screens[S.game][S.view.phase](S.view);
 }
@@ -328,6 +330,62 @@ function confetti() {
 }
 const tale = (lines) => `<div class="tale">${lines.map((l) => `<p>${esc(l)}</p>`).join('')}</div>`;
 const writeBox = (label, placeholder) => `<form data-form="line"><div class="field"><label for="line">${label}</label><textarea id="line" data-draft maxlength="280" placeholder="${placeholder}"></textarea></div><div class="row"><button class="btn main">Hand it in</button></div></form>`;
+
+const prizes = (items) => `<div class="list">${items.filter(([, a]) => a).map(([t, a, w]) => `<div class="award"><strong>${t}</strong><p>${esc(list(a.names))}</p><p class="hint">${w(a.count)}</p></div>`).join('')}</div>`;
+const times = (c, one, many) => `${c} ${c === 1 ? one : many}`;
+const won = (v) => h2(v.board[0]?.score ? `${champs(v.board)} won` : 'Nobody scored this time');
+const clues = (rounds) => rounds.map((r, i) => (r.length ? `${rounds.length > 1 ? `<h3>Clues, round ${i + 1}</h3>` : ''}<ul class="clues">${r.map((c) => `<li><span>${esc(c.name)}</span><b>${esc(c.word)}</b></li>`).join('')}</ul>` : '')).join('');
+const myWord = (v, big) => (v.blank ? (big ? '<div class="big">You’re the odd one out<b>Blend in</b></div>' : '<p class="twist">You’re the odd one out. Blend in.</p>')
+  : v.word ? (big ? `<div class="big">Your word<b>${esc(v.word)}</b></div>` : `<p class="twist">Your word: ${esc(v.word)}</p>`) : '');
+
+/* ---------- drawings (Draw It On) ---------- */
+const INKS = [['#24143b', 'Ink'], ['#e5484d', 'Red'], ['#2f6fde', 'Blue'], ['#2a9d55', 'Green']], GRID = 200, MAX_POINTS = 1000;
+let arts = []; // drawings on the current screen, painted after each render
+const art = (strokes, label) => `<canvas class="art" width="320" height="320" data-art="${arts.push(strokes) - 1}" role="img" aria-label="${esc(label)}"></canvas>`;
+const drawing = (s, label) => (s.art ? (s.art.length ? art(s.art, label) : '<p class="hint">The artist was busy.</p>') : `<blockquote class="quote">${esc(s.text)}</blockquote>`);
+function sketchOn(cv, strokes) {
+  const x = cv.getContext('2d'), k = cv.width / GRID, at = (v) => v * k + k / 2;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, cv.width, cv.height);
+  x.lineCap = 'round'; x.lineJoin = 'round'; x.lineWidth = Math.max(2, cv.width / 110);
+  for (const st of strokes ?? []) {
+    x.strokeStyle = (INKS[st[0]] ?? INKS[0])[0];
+    x.beginPath(); x.moveTo(at(st[1]), at(st[2]));
+    if (st.length === 3) x.lineTo(at(st[1]) + 0.1, at(st[2]));
+    for (let i = 3; i < st.length; i += 2) x.lineTo(at(st[i]), at(st[i + 1]));
+    x.stroke();
+  }
+}
+function paint() {
+  document.querySelectorAll('canvas[data-art]').forEach((cv) => sketchOn(cv, arts[+cv.dataset.art]));
+  const pad = $('#pad');
+  if (pad) sketchOn(pad, ui.strokes);
+}
+const inkUsed = () => (ui.strokes ?? []).reduce((t, st) => t + (st.length - 1) / 2, 0);
+const inkLeft = () => `${Math.max(0, Math.round(100 - (inkUsed() / MAX_POINTS) * 100))}% ink left`;
+let pen = null;
+const gridAt = (cv, e) => {
+  const r = cv.getBoundingClientRect(), clamp = (v) => Math.max(0, Math.min(GRID - 1, Math.floor(v * GRID)));
+  return [clamp((e.clientX - r.left) / r.width), clamp((e.clientY - r.top) / r.height)];
+};
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.id !== 'pad') return;
+  e.preventDefault();
+  if (inkUsed() >= MAX_POINTS) return toast('You’re out of ink. Undo a line, or hand it in.');
+  try { e.target.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+  pen = [ui.ink ?? 0, ...gridAt(e.target, e)];
+  (ui.strokes ??= []).push(pen);
+  paint();
+});
+document.addEventListener('pointermove', (e) => {
+  if (!pen || e.target.id !== 'pad') return;
+  const [x, y] = gridAt(e.target, e);
+  if (Math.hypot(x - pen.at(-2), y - pen.at(-1)) < 2 || inkUsed() >= MAX_POINTS) return;
+  pen.push(x, y);
+  paint();
+});
+const lift = () => { if (!pen) return; pen = null; const m = $('#ink'); if (m) m.textContent = inkLeft(); };
+document.addEventListener('pointerup', lift);
+document.addEventListener('pointercancel', lift);
 
 const screens = {
   story: {
@@ -438,6 +496,75 @@ const screens = {
     result: (v) => `${h2('The awards go to…', `Round ${v.round} of ${v.rounds}`)}<p>${esc(v.situation)}</p><div class="list">${v.awards.map((a, i) => `<div class="award ${i === v.awards.length - 1 ? 'new' : ''}"><strong>${esc(a.label)}</strong>${a.winners.map((w) => `<p>“${esc(w.text)}”</p><p class="hint">${esc(w.name)}, ${n(w.votes, 'vote')}</p>`).join('') || '<p class="hint">No votes</p>'}</div>`).join('')}</div>${v.board ? `<h3>Scores</h3>${board(v.board)}` : `<p class="hint">${n(v.of - v.awards.length, 'more award')} to come…</p>`}`,
     end: (v) => `${h2(v.board[0]?.score ? `Excuse Champion: ${champs(v.board)}` : 'No champion this time')}${board(v.board, (r) => Object.entries(r.trophies).map(([a, c]) => esc(a) + (c > 1 ? ` ×${c}` : '')).join('<br>') || 'None')}`,
   },
+
+  alike: {
+    pick: (v) => `${h2(esc(v.q), `Question ${v.at} of ${v.of}`)}<p>What will <strong>most people</strong> pick? ${v.mine === null ? '' : 'You can change your pick until everyone is in.'}</p><div class="list" role="group" aria-label="Answers">${v.opts.map((o, i) => pickBtn('alike', i, v.mine === i, esc(o))).join('')}</div>`,
+    reveal: (v) => `${h2(esc(v.q), `Question ${v.at} of ${v.of}`)}<div class="list">${v.opts.map((o, i) => `<div class="answer ${o.top ? 'odd' : ''}"><strong>${esc(o.text)}</strong>${o.top ? ' (most picked)' : ''}<small>${o.count ? `${n(o.count, 'pick')}: ${esc(list(o.names))}` : 'Nobody'}${v.mine === i ? ' · your pick' : ''}</small></div>`).join('')}</div><h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${won(v)}${board(v.board)}${prizes([['Hive mind', v.hive, (c) => `Went with the crowd ${c === 1 ? 'once' : `${c} times`}`], ['Lone wolf', v.lone, (c) => n(c, 'solo pick')]])}`,
+  },
+
+  who: {
+    answer: (v) => (v.done ? `${h2('Your answers are in')}<p>Nobody can see which ones are yours.</p>` : `${h2('Tell us about yourself')}<p>Short and true. Skip any you like, but answer at least one. Nobody sees who wrote what.</p>
+      <form data-form="who">${v.prompts.map((q, i) => `<div class="field"><label for="ans${i}">${esc(q)}</label><input id="ans${i}" data-draft maxlength="140" autocomplete="off"></div>`).join('')}<div class="row"><button class="btn main">Hand in my answers</button></div></form>`),
+    guess: (v) => `${h2('Who wrote this?', `Answer ${v.turn} of ${v.of}`)}<p class="hint">${esc(v.prompt)}</p><blockquote class="quote">${esc(v.answer)}</blockquote>
+      ${v.mine ? sent('Guess locked in.') : `<p class="hint">If it’s yours, pick someone anyway so nobody can tell.</p><div class="list" role="group" aria-label="Who wrote it">${v.suspects.map((p) => pickBtn('author', p.id, false, esc(p.name))).join('')}</div>`}`,
+    reveal: (v) => `${h2(v.you ? 'You wrote this one' : `${esc(v.who)} wrote it`, `Answer ${v.turn} of ${v.of}`)}<p class="hint">${esc(v.prompt)}</p><blockquote class="quote">${esc(v.answer)}</blockquote>
+      <div class="list">${v.guesses.map((x) => `<div class="answer ${x.right ? 'odd' : ''}">${esc(x.name)} guessed ${esc(x.guess)}${x.right ? ' <strong>(right)</strong>' : ''}</div>`).join('') || '<p class="hint">No guesses</p>'}</div><h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${won(v)}${board(v.board)}${prizes([['Mind reader', v.reader, (c) => n(c, 'right guess')], ['Dark horse', v.horse, (c) => `${times(c, 'person', 'people')} fooled`]])}`,
+  },
+
+  odd: {
+    clue: (v) => `${h2(v.done ? 'Your clue is in' : 'Give a one-word clue', `Round ${v.round} of ${v.rounds}${v.clues > 1 ? ` · clue ${v.clue} of ${v.clues}` : ''}`)}${myWord(v, true)}${clues(v.said)}
+      ${v.done ? '<p>Clues show once everyone has given one.</p>' : '<form data-form="clue"><div class="field"><label for="clue">Your clue (one word)</label><input id="clue" data-draft maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false"></div><div class="row"><button class="btn main">Hand in my clue</button></div></form>'}`,
+    talk: (v) => `${h2('Who doesn’t fit?', `Round ${v.round} of ${v.rounds}`)}${myWord(v)}${clues(v.said)}<p>Talk it over out loud.${v.mode === 'close' ? ' Careful: the odd one may not know it’s them.' : ''}</p>`,
+    vote: (v) => `${h2('Who’s the odd one out?', `Round ${v.round} of ${v.rounds}`)}${myWord(v)}${clues(v.said)}
+      ${v.mine ? sent('Your vote is in.') : `<div class="list" role="group" aria-label="Vote">${v.players.map((p) => pickBtn('accuse', p.id, false, esc(p.name))).join('')}</div>`}`,
+    steal: (v) => `${h2(`${esc(v.caught)} was caught`, `Round ${v.round} of ${v.rounds}`)}${v.you ? `<p>You’re the odd one, and they caught you. Guess the word to steal 3 points.</p>
+      <form data-form="steal"><div class="field"><label for="steal">The word is…</label><input id="steal" data-draft maxlength="30" autocomplete="off"></div><div class="row"><button class="btn main">Guess</button></div></form>` : `${myWord(v)}<p>${esc(v.caught)} gets one guess at the word to steal 3 points…</p>`}`,
+    reveal: (v) => `${h2(v.gone ? `${esc(v.odd)} left, so nobody wins this round` : v.caught ? (v.stole ? `Caught, but ${esc(v.odd)} stole it` : `Caught! It was ${esc(v.odd)}`) : `${esc(v.odd)} got away with it`, `Round ${v.round} of ${v.rounds}`)}
+      <div class="big">The word was<b>${esc(v.main)}</b>${v.other ? `${v.you ? 'You' : esc(v.odd)} had<b>${esc(v.other)}</b>` : ''}</div>${v.guess !== null ? `<p>${esc(v.odd)} guessed “${esc(v.guess)}”: ${v.stole ? 'right!' : 'wrong.'}</p>` : ''}
+      ${clues(v.said)}<h3>Votes</h3><div class="list">${v.votes.map((x) => `<div class="answer ${x.odd ? 'odd' : ''}"><strong>${esc(x.name)}</strong>: ${n(x.count, 'vote')}<small>From ${esc(list(x.voters))}</small></div>`).join('') || '<p class="hint">No votes</p>'}</div><h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${won(v)}${board(v.board)}${prizes([['Sharpest eye', v.sharp, (c) => n(c, 'right vote')], ['Smoothest liar', v.sly, (c) => n(c, 'escape')]])}`,
+  },
+
+  define: {
+    write: (v) => `${h2(`What does “${esc(v.word)}” mean?`, `Word ${v.round} of ${v.rounds}`)}${v.done ? '<p><strong>Your meaning is in.</strong> Nobody will know it’s yours until the reveal.</p>' : `<p>Write a fake meaning that sounds real. Short and confident works best.</p>${writeBox('Your fake meaning', 'A small, round…')}`}`,
+    vote: (v) => `${h2(`Which is the real meaning of “${esc(v.word)}”?`, `Word ${v.round} of ${v.rounds}`)}${v.mine !== null ? sent('Your vote is in.') : `<p class="hint">Your own fake isn’t on your list.</p><div class="list" role="group" aria-label="Meanings">${v.choices.map((c) => pickBtn('meaning', c.i, false, esc(c.text))).join('')}</div>`}`,
+    reveal: (v) => `${h2(`“${esc(v.word)}” really means…`, `Word ${v.round} of ${v.rounds}`)}<div class="list">${v.choices.map((c) => `<div class="answer ${c.real ? 'odd' : ''}">${c.real ? '<strong>Real:</strong> ' : ''}${esc(c.text)}<small>${c.real ? '' : `Fake by ${c.yours ? 'you' : esc(c.by)}. `}${c.voters.length ? `Picked by ${esc(list(c.voters))}` : 'Nobody picked it'}</small></div>`).join('')}</div><h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${won(v)}${board(v.board)}${prizes([['Walking dictionary', v.dictionary, (c) => n(c, 'real meaning') + ' found'], ['Silver tongue', v.tongue, (c) => `${times(c, 'person', 'people')} fooled`]])}`,
+  },
+
+  emoji: {
+    write: (v) => (v.done ? `${h2('Your riddle is in')}<p>Get ready to crack everyone else’s.</p>` : `${h2('Write it in emojis', `Your ${esc(v.cat.toLowerCase())}`)}<div class="big">Your title<b>${esc(v.title)}</b></div>${v.canSwap ? '<div class="row"><button class="btn" id="swap" data-do="swap">Swap it (once)</button></div>' : ''}
+      <form data-form="riddle"><div class="field"><label for="riddle">Your riddle: 1 to ${v.max} emojis, nothing else</label><input id="riddle" class="emo" data-draft maxlength="80" autocomplete="off" placeholder="🚢🧊💔"></div><div class="row"><button class="btn main">Hand in my riddle</button></div></form>`),
+    guess: (v) => `${h2(v.you ? 'Your riddle is up' : `Crack ${esc(v.by)}’s riddle`, `Riddle ${v.turn} of ${v.of} · ${esc(v.cat)}`)}<p class="riddle">${esc(v.riddle)}</p>
+      ${v.you ? '<p>Sit back and watch them squirm.</p>' : v.cracked ? sent('You cracked it!') : `<form data-form="crack"><div class="field"><label for="crack">Your guess</label><input id="crack" data-draft maxlength="60" autocomplete="off"></div><div class="row"><button class="btn main">Guess</button></div></form>${v.tries.length ? `<p class="hint">Not it: ${esc(v.tries.slice(-5).join(', '))}</p>` : ''}`}
+      ${v.solved.length ? `<p><strong>Cracked by:</strong> ${esc(list(v.solved))}</p>` : ''}`,
+    reveal: (v) => `${h2(`It was “${esc(v.answer)}”`, `Riddle ${v.turn} of ${v.of} · ${esc(v.cat)}`)}<p class="riddle">${esc(v.riddle)}</p><p>${v.solved.length ? `Cracked by ${esc(list(v.solved))}, in that order.` : 'Nobody cracked it.'}${v.scored ? ` ${v.you ? 'You get' : `${esc(v.by)} gets`} 2 points.` : ''}</p><h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${won(v)}${board(v.board)}${prizes([['Code breaker', v.breaker, (c) => `${n(c, 'point')} from guessing`], ['Emoji artist', v.artist, (c) => `${n(c, 'riddle')} that scored`]])}`,
+  },
+
+  quiz: {
+    ask: (v) => `${h2(esc(v.q), `Question ${v.at} of ${v.of}`)}${v.master ? `<p>Only you can see the right answer. Read the question out if you like.</p><div class="list">${v.answers.map((a, i) => `<div class="answer ${i === v.right ? 'odd' : ''}">${i === v.right ? '<strong>Right:</strong> ' : ''}${esc(a)}</div>`).join('')}</div>`
+      : `${v.mine !== null ? sent('Answer locked in.') : '<p>Quick! Faster right answers score more.</p>'}<div class="list" role="group" aria-label="Answers">${v.answers.map((a, i) => pickBtn('answer', i, v.mine === i, esc(a), v.mine !== null)).join('')}</div>`}`,
+    reveal: (v) => `${h2(esc(v.q), `Question ${v.at} of ${v.of}`)}<div class="list">${v.answers.map((a, i) => `<div class="answer ${i === v.right ? 'odd' : ''}">${i === v.right ? '<strong>Right:</strong> ' : ''}${esc(a)}<small>${n(v.counts[i], 'pick')}${v.mine === i ? ' · your answer' : ''}</small></div>`).join('')}</div>
+      <h3>Top ${v.top.length}</h3>${board(v.top)}${v.me ? `<p class="hint">You’re in place ${v.me.place} with ${n(v.me.score, 'point')}.</p>` : ''}`,
+    end: (v) => `${won(v)}${v.board.some((r) => r.score) ? `<ol class="podium">${v.board.filter((r) => r.score).slice(0, 3).map((r) => `<li><b>${esc(r.name)}</b>${n(r.score, 'point')}</li>`).join('')}</ol>` : ''}${board(v.board)}`,
+  },
+
+  sketch: {
+    start: (v) => (v.done ? `${h2('Your phrase is in', `Step 1 of ${v.turns}`)}<p>It’s about to be drawn by someone else…</p>` : `${h2('Start a chain', `Step 1 of ${v.turns}`)}<p>Write something to draw. Or take our idea:</p><p class="twist">${esc(v.idea)}</p><div class="row"><button class="btn" id="useIdea" data-do="useIdea">Use this idea</button></div>${writeBox('Your phrase', 'A dragon at the photocopier')}`),
+    draw: (v) => (v.done ? `${h2('Your drawing is in', `Step ${v.turn} of ${v.turns}`)}<p>Passing it on…</p>` : `${h2('Draw this', `Step ${v.turn} of ${v.turns}`)}<blockquote class="quote">${esc(v.prompt)}</blockquote>
+      <canvas id="pad" class="pad" width="600" height="600" aria-label="Drawing area. Draw with your finger or mouse."></canvas>
+      <div class="row" role="group" aria-label="Colour">${INKS.map(([, label], i) => pickBtn('ink', i, (ui.ink ?? 0) === i, `<span class="swatch s${i}" aria-hidden="true"></span>${label}`)).join('')}</div>
+      <div class="row"><button class="btn" id="undo" data-do="undo">Undo</button><button class="btn" id="wipe" data-do="wipe">Clear</button><span class="hint" id="ink">${inkLeft()}</span></div>
+      <div class="row"><button class="btn main" id="sendArt" data-do="sendArt">Hand in my drawing</button></div>`),
+    describe: (v) => (v.done ? `${h2('Your description is in', `Step ${v.turn} of ${v.turns}`)}<p>Passing it on…</p>` : `${h2('What is this?', `Step ${v.turn} of ${v.turns}`)}${art(v.art, 'The drawing to describe')}${writeBox('Describe the drawing', 'It’s a…')}`),
+    show: (v) => `${h2(`Chain ${v.at} of ${v.of}`, 'Show and tell')}<ol class="chain">${v.steps.map((st) => `<li>${drawing(st, 'A drawing')}${v.full && !st.yours && !st.skipped ? pickBtn('star', st.k, v.star === st.k, v.star === st.k ? '⭐ Your star' : '☆ Give my star') : st.yours && v.full ? '<p class="hint">Yours</p>' : ''}</li>`).join('')}</ol>
+      ${v.full ? '<p class="hint">One star per chain, not for your own step. You can move it until the host moves on.</p>' : `<p class="hint">${n(v.left, 'more step')} to come…</p>`}`,
+    end: (v) => `${won(v)}${board(v.board)}${v.artists.length ? `<h3>Artist of the day</h3><div class="gallery">${v.artists.map((a) => `<figure>${art(a.art, `Drawing by ${a.by}`)}<figcaption>${esc(a.by)}, ${n(a.stars, 'star')}</figcaption></figure>`).join('')}</div>` : ''}
+      ${v.chains.map((c) => `<h3>Chain of the day: ${n(c.stars, 'star')}</h3><ol class="chain">${c.steps.map((st) => `<li>${drawing(st, st.by ? `Drawing by ${st.by}` : 'A drawing')}<p class="hint">${esc(st.by || 'Skipped')}</p></li>`).join('')}</ol>`).join('')}`,
+  },
 };
 
 /* ---------- clicks, typing, forms ---------- */
@@ -499,6 +626,18 @@ const clicks = {
   vibe(id) { ui.vibe = id; redrawStage(); },
   castClip: () => act({ who: ui.who, vibe: ui.vibe }),
   replay: () => mountClip(true),
+  alike: (id) => act({ i: +id }),
+  author: (id) => act({ who: id }),
+  accuse: (id) => act({ who: id }),
+  meaning: (id) => act({ i: +id }),
+  swap: () => act({ swap: true }),
+  answer: (id) => act({ i: +id }),
+  useIdea: () => act({ text: S.view.idea }),
+  ink(id) { ui.ink = +id; redrawStage(); },
+  undo() { ui.strokes?.pop(); redrawStage(); },
+  wipe() { if (ui.strokes?.length && confirm('Clear your drawing?')) { ui.strokes = []; redrawStage(); } },
+  sendArt: () => (ui.strokes?.length ? act({ strokes: ui.strokes }) : toast('Draw something first.')),
+  star: (id) => act({ k: +id }),
 };
 for (const k of [0, 1, 2]) clicks[`award${k}`] = (id) => { (ui.awards ??= [])[k] = +id; redrawStage(); };
 
@@ -539,7 +678,24 @@ document.addEventListener('submit', async (e) => {
     btn.disabled = false;
     return;
   }
-  const data = kind === 'clip' ? { url: val('url'), from: val('from'), to: val('to'), why: val('why') } : kind === 'line' ? { text: val('line') } : kind === 'ideas' ? { ideas: [1, 2, 3, 4, 5].map((i) => val(`idea${i}`)) } : { truths: [1, 2, 3, 4].map((i) => val(`truth${i}`)), lies: [1, 2, 3, 4].map((i) => val(`lie${i}`)) };
+  if (kind === 'crack') { // a wrong guess keeps the form, so clear it for the next try
+    await act({ text: val('crack') });
+    delete drafts[`${S.step}|crack`];
+    const box = $('#crack'); if (box) { box.value = ''; box.focus(); }
+    btn.disabled = false;
+    return;
+  }
+  const forms = {
+    clip: () => ({ url: val('url'), from: val('from'), to: val('to'), why: val('why') }),
+    line: () => ({ text: val('line') }),
+    ideas: () => ({ ideas: [1, 2, 3, 4, 5].map((i) => val(`idea${i}`)) }),
+    truths: () => ({ truths: [1, 2, 3, 4].map((i) => val(`truth${i}`)), lies: [1, 2, 3, 4].map((i) => val(`lie${i}`)) }),
+    who: () => ({ answers: [0, 1, 2].map((i) => val(`ans${i}`)) }),
+    clue: () => ({ word: val('clue') }),
+    steal: () => ({ word: val('steal') }),
+    riddle: () => ({ riddle: val('riddle') }),
+  };
+  const data = (forms[kind] ?? forms.truths)();
   if (!await act(data)) btn.disabled = false;
 });
 addEventListener('popstate', open);

@@ -2,7 +2,7 @@
 
 | Status | Module | Colour | Players | Length |
 |---|---|---|---|---|
-| Proposed ([B-15](../backlog.md#b-15)) | `games/odd.js` | `#3fd0c8` (check contrast) | 4–30 | 3 min per round |
+| Live | `games/odd.js` | `#3fd0c8` | 4–30 | 3 min per round |
 
 **The fun:** everyone has the same secret word except one person, who has a close one and may not even know it. One-word clues, suspicious looks, then the vote.
 
@@ -53,29 +53,23 @@
 - `rounds`: 1, 2, 3 or 5 (default 3)
 - `clues`: one (default) or two clue rounds before the vote
 - `timer`: none (default) up to 2 minutes, for `clue`, `vote` and `steal`
-- `custom`: the host's own pairs, one per line as `word / close word`
-- Built-in content: `PAIRS`, about 40 pairs from office life and everyday things (`coffee / tea`, `Monday / Friday`, `laptop / tablet`). Follow [content-style.md](../guides/content-style.md).
+- `custom`: the host's own pairs, one per line as `word / close word`, used first. A secret setting ([D-25](../platform/decisions.md)): only the host sees it, and only in the lobby
+- Built-in content: `PAIRS`, 42 pairs from office life and everyday things (`coffee / tea`, `Monday / Friday`, `laptop / tablet`). Follow [content-style.md](../guides/content-style.md).
 
 ## Weak spots
 - With 4 players, one wrong vote decides everything; the game is better with 6 or more.
 - In close mode, a vague clue (“nice”) is safe for everyone, so rounds can be dull. The rules text should push for specific clues.
-- A player who leaves mid-round as the odd one ends the round with no winner.
+- A player who leaves mid-round as the odd one ends the round with no winner (`left()`).
+- A host who adds their own pairs knows the words, and still plays.
 
 ## Decisions
 None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
 
 ## Open items
 From the [backlog](../backlog.md), scope `odd`. Items scoped `all games` or `room` affect this game too.
-- [B-15](../backlog.md#b-15) Build Odd One Out
-
-## Open questions
-- Two odd players when there are more than 10 people?
-- Should the `talk` phase have its own timer, or is it always out loud?
-
-## Build notes
-- Copy `games/excuses.js` (rounds of write, vote, result).
-- No platform changes needed.
-- Tests: the other word and the odd id don't leak in `clue`, `talk`, `vote` or `steal`; clue validation; tie handling; someone leaving.
+- None.
 
 ## Ideas
 - A “double agent” round where the odd player knows the main word too and must lose on purpose.
+- Two odd players when there are more than 10 people.
+- A timer for the `talk` phase.

@@ -13,20 +13,17 @@ The code is the final word. If a sheet and the code disagree, fix the sheet.
 | Truth or Lie | `truth` | `#84a0ff` | 3–30 | 2 min per player | tally, reveal | [truth.md](truth.md) |
 | The Excuse Awards | `excuses` | `#ffc93c` | 3–30 | 3 min per round | result (award by award) | [excuses.md](excuses.md) |
 | Clip Club | `clips` | `#f78fd0` | 3–30 | 2 min per clip | reveal | [clips.md](clips.md) |
+| Think Alike | `alike` | `#b8e35a` | 3–30 | 30 s per question | reveal | [alike.md](alike.md) |
+| Who Wrote That? | `who` | `#ffb27a` | 3–30 | 1 min per answer | reveal | [who.md](who.md) |
+| Odd One Out | `odd` | `#3fd0c8` | 4–30 | 3 min per round | talk, reveal | [odd.md](odd.md) |
+| Fake Definitions | `define` | `#c3a6ff` | 3–30 | 3 min per word | reveal | [define.md](define.md) |
+| Emoji Riddles | `emoji` | `#6fd3ff` | 3–30 | 45 s per riddle | reveal | [emoji.md](emoji.md) |
+| Host Quiz | `quiz` | `#ff9aa8` | 3–30, counting the host | 30 s per question | reveal (the host runs it and doesn't play) | [quiz.md](quiz.md) |
+| Draw It On | `sketch` | `#e8d36b` | 4–30 | 10–15 min | show (step by step) | [sketch.md](sketch.md) |
 
 ## Proposed
 
-Designed, not built. Each waits for the owner's approval; its backlog item has the size and order.
-
-| Game | Id | In one line | Size | Backlog | Sheet |
-|---|---|---|---|---|---|
-| Odd One Out | `odd` | Everyone has the same secret word but one; clues, then a vote | M | [B-15](../backlog.md#b-15) | [odd.md](odd.md) |
-| Fake Definitions | `define` | Write a fake meaning for a real word; vote for the real one | M | [B-16](../backlog.md#b-16) | [define.md](define.md) |
-| Who Wrote That? | `who` | Answer personal prompts anonymously; guess the author | S | [B-17](../backlog.md#b-17) | [who.md](who.md) |
-| Think Alike | `alike` | Pick what you think most of the team will pick | S | [B-18](../backlog.md#b-18) | [alike.md](alike.md) |
-| Emoji Riddles | `emoji` | Turn a title into emojis; others race to crack it | M | [B-19](../backlog.md#b-19) | [emoji.md](emoji.md) |
-| Host Quiz | `quiz` | The host's own quiz, timed, with a leaderboard | M | [B-20](../backlog.md#b-20) | [quiz.md](quiz.md) |
-| Draw It On | `sketch` | Phrase, drawing, description, drawing… passed on | L | [B-21](../backlog.md#b-21) | [sketch.md](sketch.md) |
+Designed, not built. None right now.
 
 ## Adding a game
 Copy [_template.md](_template.md) to `<id>.md`, fill it in, add a row under "Proposed", and add a backlog item to build it. Once built, move the row to "Live" and set the sheet's status.
@@ -37,5 +34,7 @@ Copy [_template.md](_template.md) to `<id>.md`, fill it in, add a row under "Pro
 | Write, vote, score, in rounds | `excuses.js` |
 | One player's item per turn, host-paced reveal | `truth.js` |
 | An item per turn with a secret author, who acts too | `clips.js` |
-| Pass it on, then read back | `story.js` |
+| Pass it on, then read back | `story.js` (`sketch.js` for drawings) |
+| One question at a time, everyone answers, host-paced reveal | `alike.js`, `quiz.js` |
+| Host runs it without playing | `quiz.js` (`meta.hostSitsOut`) |
 | Private results, long-running, late joiners | `gifts.js` |

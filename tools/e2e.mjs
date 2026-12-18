@@ -1,4 +1,4 @@
-// Plays all five games in a real browser with three players. Needs Node 22+ and Edge or Chrome.
+// Plays all twelve games in a real browser with three players (four for the games that need them). Needs Node 22+ and Edge or Chrome.
 // Run: npm run e2e. Screenshots go to SHOTS, or a temporary folder.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -93,6 +93,49 @@ try{
  for(let t=0;t<3;t++){for(const p of ps){await p.text('Clip '+(t+1)+' of');if(await p.ev('!!document.querySelector("[data-do=suspect]")')){await p.click('[data-do=suspect]');await p.click('[data-do=vibe]');if(t==0)await p.shot('clipguess');await p.click('#castClip')}}
   await a.text('s clip');if(t==0)await a.shot('clipreveal');await a.click('#next')}
  await a.text('won');await a.shot('clipend');
+ // a fourth player for the games that need 4
+ const d=await page(390,844);await d.go(URL0+'/'+code);await d.wait('dialog');await d.set('#name','Dev');await d.click('dialog .main');await d.wait('#stage h2');ps.push(d);await a.text('4 players');
+ const drawOn=(p)=>p.ev(`(()=>{const c=document.querySelector('#pad'),r=c.getBoundingClientRect(),ev=(t,x,y)=>c.dispatchEvent(new PointerEvent(t,{clientX:r.left+x,clientY:r.top+y,bubbles:true,pointerId:7}));ev('pointerdown',30,30);for(let i=1;i<12;i++)ev('pointermove',30+i*15,30+i*10);ev('pointerup',210,150)})()`);
+ // think alike
+ await a.click('#game-alike');await a.wait('#opt-questions');await a.set('#opt-questions','5');await a.set('#opt-timer','0');await a.click('#start');await ready();
+ for(let q=0;q<5;q++){for(const p of ps){await p.text(`Question ${q+1} of 5`);if(q==0&&p===b)await b.shot('alike-m');await p.click('[data-do=alike]')}await a.text('most picked');if(q==0)await a.shot('alike-reveal');await a.click('#next')}
+ await a.text('Hive mind');await a.shot('alikeend');
+ // who wrote that
+ await a.click('#game-who');await a.wait('#opt-count');await a.set('#opt-count','8');await a.click('#start');await ready();
+ for(const[i,p]of ps.entries()){await p.wait('#ans0');if(p===b)await b.shot('who-m');for(const k of[0,1,2])await p.set(`#ans${k}`,`Answer <i>${i}</i> number ${k}`);await p.click('form .main')}
+ for(let t=0;t<8;t++){for(const p of ps){await p.text(`Answer ${t+1} of 8`);await p.click('[data-do=author]')}if(t==0)await c.shot('who-guess-m');await a.text('Scores');if(t==0)await a.shot('who-reveal');await a.click('#next')}
+ await a.text('What’s next?');await a.shot('whoend');
+ // odd one out
+ await a.click('#game-odd');await a.wait('#opt-mode');await a.set('#opt-rounds','1');await a.click('#start');await ready();
+ for(const[i,p]of ps.entries()){await p.wait('#clue');if(p===b)await b.shot('odd-m');await p.set('#clue','qwz'+'abcd'[i]);await p.click('form .main')}
+ await a.text('Who doesn’t fit?');await a.shot('odd-talk');await a.click('#next');
+ for(const p of ps){await p.wait('[data-do=accuse]');await p.click('[data-do=accuse]')}
+ await a.text('Votes');await a.shot('odd-reveal');await a.click('#next');await a.text('What’s next?');
+ // fake definitions
+ await a.click('#game-define');await a.wait('#opt-rounds');await a.set('#opt-rounds','1');await a.click('#start');await ready();
+ for(const[i,p]of ps.entries()){await p.wait('#line');if(p===b)await b.shot('define-m');await p.set('#line',`A small fish that only swims on ${['Monday','Tuesday','Friday','Sunday'][i]}s`);await p.click('form .main')}
+ for(const p of ps){await p.wait('[data-do=meaning]');if(p===a)await a.shot('define-vote');await p.click('[data-do=meaning]')}
+ await a.text('really means');await a.shot('define-reveal');await a.click('#next');await a.text('What’s next?');
+ // emoji riddles
+ await a.click('#game-emoji');await a.wait('#opt-category');await a.set('#opt-timer','90');await a.click('#start');await ready();
+ for(const p of ps){await p.wait('#riddle');if(p===a){await a.click('#swap');await a.wait('#riddle')}if(p===b)await b.shot('emoji-m');await p.set('#riddle','abc');await p.click('form .main');await p.text('Emojis only');await p.set('#riddle','🎬 🍿');await p.click('form .main')}
+ for(let t=0;t<4;t++){for(const p of ps){await p.text(`Riddle ${t+1} of`);if(await p.ev('!!document.querySelector("#crack")')){await p.set('#crack','surely not this');await p.click('[data-form=crack] .main');await p.text('Not it')}}
+  if(t==0)await c.shot('emoji-guess-m');await a.click('#skip');await a.text('It was');if(t==0)await a.shot('emoji-reveal');await a.click('#next')}
+ await a.text('What’s next?');
+ // host quiz: the host runs it and doesn't play
+ await a.click('#game-quiz');await a.wait('#opt-questions');await a.set('#opt-questions','Capital of France? | Paris | Rome | Oslo\nLargest planet? | Jupiter | Mars');await a.set('#opt-timer','45');await a.click('#start');
+ for(const p of [b,c,d]){await p.wait('#ready');await p.click('#ready')}
+ await a.text('Only you can see the right answer');await a.text('running it');await a.shot('quiz-master');if((await b.ev('document.body.innerText')).includes('Right:'))throw new Error('quiz answer shown to a player');
+ for(let q=0;q<2;q++){for(const p of [b,c,d]){await p.wait('[data-do=answer]');if(q==0&&p===b)await b.shot('quiz-m');await p.click('[data-do=answer]')}await a.text('Top');if(q==0)await b.shot('quiz-reveal-m');await a.click('#next')}
+ await a.text('What’s next?');await a.shot('quizend');
+ // draw it on
+ await a.click('#game-sketch');await a.wait('#opt-steps');await a.set('#opt-steps','4');await a.set('#opt-timer','0');await a.click('#start');await ready();
+ for(const p of ps){await p.wait('#useIdea');await p.click('#useIdea')}
+ for(const p of ps){await p.wait('#pad');await drawOn(p);if(p===b)await b.shot('sketch-draw-m');await p.click('#sendArt')}
+ for(const p of ps){await p.wait('canvas.art');await p.wait('#line');if(p===c)await c.shot('sketch-describe-m');await p.set('#line','A sad duck on fire');await p.click('form .main')}
+ for(const p of ps){await p.wait('#pad');await drawOn(p);await p.click('#sendArt')}
+ for(let k=0;k<4;k++){await a.text(`Chain ${k+1} of 4`);for(let i=0;i<3;i++)await a.click('#next');for(const p of ps)if(await p.ev('!!document.querySelector("[data-do=star]")'))await p.click('[data-do=star]');if(k==0)await a.shot('sketch-show');await a.click('#next')}
+ await a.text('What’s next?');await a.shot('sketchend');
  await a.click('#rematch');await b.wait('#ready');await a.text('Get ready');await a.click('#end');await a.wait('#game-story');await a.ev('document.querySelector("[data-do=kick]").click()');await sleep(800);console.log('kicked b sees:',(await b.ev('document.body.innerText')).slice(0,30),'| c:',(await c.ev('document.body.innerText')).slice(0,30));
  passed=true;console.log('E2E OK. Screenshots: '+D);
 }catch(e){console.log('FAIL',e.message)}

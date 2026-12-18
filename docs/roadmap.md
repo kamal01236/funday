@@ -3,7 +3,7 @@
 Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 
 ## Done
-- Five games, playable from start to finish (Clip Club added 18 December 2026)
+- Twelve games, playable from start to finish (Clip Club added 18 December 2026; Think Alike, Who Wrote That?, Odd One Out, Fake Definitions, Emoji Riddles, Host Quiz and Draw It On added 18 December 2026, was B-15 to B-21)
 - Rooms: code and link, host controls, late joiners, reconnecting, host takeover, saving across restarts
 - Secret Gift Swap: latecomers can join until the reveal and are added to the draw; one person per location (fixed on Fly.io, where everyone had looked like one location)
 - Secret Gift Swap: 5 ideas each, host-set vote count, live vote totals open until the draw, up to 3 to give
@@ -11,7 +11,7 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - Secret Gift Swap: voting required, votes up to the number of players
 - Secret Gift Swap: an occasion setting, default Secret Santa
 - Secret Gift Swap: the host checks the suggestions (add, edit, remove) before they are shown to everyone for voting
-- Tests for rules and secrecy; a browser test that plays all five games with three players
+- Tests for rules and secrecy; a browser test that plays all twelve games with three or four players
 - Make commands for running in WSL
 - Every game: emoji reactions, optional turn timer (Story, Truth, Excuses), progress bar, confetti
 - Story Gone Wrong: line-by-line reveal, best-line vote, scores
@@ -27,8 +27,10 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 
 - Optional Google AdSense side rails on wide screens (D-22), and test-then-deploy to Fly.io from GitHub Actions (D-23)
 - Room experience (18 December 2026): the lobby shows who's here as avatars and the games as small tickets (the host picks; others tap ♥ to say what they'd like); every game opens with a rules screen and "I'm ready" (D-24); the results end with "What's next?": play again or pick the next ticket
+- The host can run a game without playing in it (`meta.hostSitsOut`, used by Host Quiz; was B-22, D-26); settings that hold answers reach only the host (D-25)
 
 ## Not tested yet
+- The seven new games with a real group, and drawing with a finger on real phones (the browser test draws with simulated pointer events)
 - `make share`, which needs Windows admin, and joining from a second computer
 - `tools/server-setup.sh` on a real cloud server
 - More than 5 players in a live game (the draw itself is tested up to 30)
@@ -49,4 +51,4 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - Secret Gift Swap: agree before or after names are shown? (See D-06 and the open question in [games/gifts.md](games/gifts.md#requirements).)
 
 ## Next
-Planned work, with scope, priorities, finish lines and build order, is in [backlog.md](backlog.md), including seven proposed new games ([games/README.md](games/README.md#proposed)).
+Planned work, with scope, priorities, finish lines and build order, is in [backlog.md](backlog.md).

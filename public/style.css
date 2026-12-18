@@ -12,6 +12,13 @@
 [data-game=truth] { --c: #84a0ff; }
 [data-game=excuses] { --c: #ffc93c; }
 [data-game=clips] { --c: #f78fd0; }
+[data-game=alike] { --c: #b8e35a; }
+[data-game=who] { --c: #ffb27a; }
+[data-game=odd] { --c: #3fd0c8; }
+[data-game=define] { --c: #c3a6ff; }
+[data-game=emoji] { --c: #6fd3ff; }
+[data-game=quiz] { --c: #ff9aa8; }
+[data-game=sketch] { --c: #e8d36b; }
 
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; background: var(--night); color: #fff; font: 1.0625rem/1.55 var(--body); }
@@ -286,3 +293,30 @@ dialog .err { color: var(--bad); font-weight: 600; margin-top: 10px; }
   .chosen { padding: 16px; }
   .crowd li { width: 64px; }
 }
+
+/* Odd One Out: clues with names */
+.clues { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.clues li { border: 2px solid var(--line); border-radius: 999px; padding: 6px 14px; display: flex; gap: 8px; align-items: baseline; }
+.clues b { font: 700 1.1rem var(--slab); }
+/* Emoji Riddles */
+.riddle { font-size: clamp(2.2rem, 9vw, 3.4rem); line-height: 1.3; margin: 18px 0 0; letter-spacing: .08em; overflow-wrap: anywhere; }
+input.emo { font-size: 1.6rem; }
+/* Host Quiz podium */
+.podium { list-style: none; padding: 0; margin: 18px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.podium li { background: var(--wash); border-radius: var(--r); padding: 14px; text-align: center; }
+.podium li:first-child { background: var(--c); }
+.podium b { display: block; font: 700 1.2rem var(--slab); overflow-wrap: anywhere; }
+/* Draw It On */
+.pad { display: block; width: 100%; max-width: 440px; aspect-ratio: 1; height: auto; margin-top: 18px; border: 2px solid var(--ink); border-radius: var(--r); background: #fff; touch-action: none; cursor: crosshair; }
+.art { display: block; width: 100%; max-width: 280px; aspect-ratio: 1; height: auto; border: 2px solid var(--line); border-radius: var(--r); background: #fff; }
+.chain { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 14px; }
+.chain li { display: grid; gap: 8px; justify-items: start; }
+.chain .quote { margin: 0; width: 100%; box-sizing: border-box; }
+.chain li + li { border-top: 2px dashed var(--line); padding-top: 14px; }
+.chain .pickme { width: auto; }
+.gallery { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 14px; }
+.gallery figure { margin: 0; flex: 1 1 200px; max-width: 280px; }
+.gallery figcaption { margin-top: 6px; font-weight: 600; }
+.swatch { display: inline-block; width: 1em; height: 1em; border-radius: 50%; margin-right: 8px; vertical-align: -2px; border: 1px solid #0003; }
+.swatch.s0 { background: #24143b; } .swatch.s1 { background: #e5484d; } .swatch.s2 { background: #2f6fde; } .swatch.s3 { background: #2a9d55; }
+.row .pickme { width: auto; }

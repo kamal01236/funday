@@ -5,9 +5,16 @@ import * as gifts from './games/gifts.js';
 import * as truth from './games/truth.js';
 import * as excuses from './games/excuses.js';
 import * as clips from './games/clips.js';
+import * as alike from './games/alike.js';
+import * as who from './games/who.js';
+import * as odd from './games/odd.js';
+import * as define from './games/define.js';
+import * as emoji from './games/emoji.js';
+import * as quiz from './games/quiz.js';
+import * as sketch from './games/sketch.js';
 import { fail, text } from './games/util.js';
 
-export const games = { story, gifts, truth, excuses, clips };
+export const games = { story, gifts, truth, excuses, clips, alike, who, odd, define, emoji, quiz, sketch };
 export const catalogue = Object.values(games).map((m) => m.meta);
 export const rooms = new Map();
 
@@ -102,7 +109,7 @@ export function react(room, player, emoji) {
 }
 
 function toLobby(room, notice = '') {
-  room.g = null; room.seats = []; room.notice = notice; room.run++; room.intro = false; room.ready = [];
+  room.g = null; room.seats = []; room.master = null; room.notice = notice; room.run++; room.intro = false; room.ready = [];
   room.players = room.players.filter((p) => !p.left);
 }
 /** Keep moving while nobody is left to wait for. */
@@ -144,11 +151,15 @@ const hostOnly = {
     if (d.step && d.step !== stepOf(room)) return; // double click
     if (room.g && room.g.phase !== 'end') fail('The game has already started.');
     const m = gameOf(room.game), ids = here(room).map((p) => p.id);
-    if (ids.length < m.meta.min) fail(`You need at least ${m.meta.min} players.`);
+    if (ids.length < m.meta.min) fail(`You need at least ${m.meta.min} players${m.meta.hostSitsOut ? ', counting you' : ''}.`);
+    // Some games are run by the host, who then has no seat: never waited for, never scored (B-22).
+    const seats = m.meta.hostSitsOut ? ids.filter((id) => id !== room.host) : ids;
+    const g = m.start([...seats], room.opts); // first, so bad settings change nothing
     if (room.g) toLobby(room); // "Play again" from the results screen
-    room.seats = ids; room.run++; room.notice = ''; room.wish = {};
+    room.seats = seats; room.run++; room.notice = ''; room.wish = {};
     room.played = [...new Set([...(room.played ?? []), room.game])];
-    room.g = m.start([...ids], room.opts);
+    room.g = g;
+    room.master = m.meta.hostSitsOut ? room.host : null; // the quizmaster: only they may see answers, even if someone else becomes host
     room.intro = true; room.ready = []; // everyone reads the rules first
   },
   next(room, d) {
@@ -216,15 +227,20 @@ export function perform(room, player, d) {
 }
 
 /** Everything one player is allowed to see. */
+/** Settings marked `secret` (the host's own answers or word pairs) reach only the host in the lobby, and during a game only the host who runs it without playing. */
+const optsFor = (room, me, ids) => {
+  const sees = room.host === me.id && (!room.g || room.master === me.id);
+  return sees ? room.opts : Object.fromEntries(Object.entries(room.opts).filter(([k]) => !games[room.game].meta.options.find((o) => o.key === k)?.secret));
+};
 export function viewFor(room, me) {
   const m = games[room.game], ids = active(room);
   const wait = !room.g ? null : room.intro ? ids.filter((id) => !room.ready.includes(id)) : m.waiting(room.g, ids);
   return {
-    code: room.code, game: room.game, opts: room.opts, notice: room.notice, step: stepOf(room), playing: !!room.g,
+    code: room.code, game: room.game, opts: optsFor(room, me, ids), notice: room.notice, step: stepOf(room), playing: !!room.g,
     me: { id: me.id, host: room.host === me.id, seated: ids.includes(me.id) },
     hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS, played: room.played ?? [],
     timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id), wish: room.wish?.[p.id] ?? null })),
-    view: !room.g ? null : room.intro ? { phase: 'intro', ready: room.ready.includes(me.id) } : m.view(room.g, me.id, ids, nameIn(room), room.host === me.id),
+    view: !room.g ? null : room.intro ? { phase: 'intro', ready: room.ready.includes(me.id) } : m.view(room.g, me.id, ids, nameIn(room), m.meta.hostSitsOut ? room.host === me.id && room.master === me.id : room.host === me.id),
   };
 }

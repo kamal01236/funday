@@ -2,7 +2,7 @@
 
 | Status | Module | Colour | Players | Length |
 |---|---|---|---|---|
-| Proposed ([B-20](../backlog.md#b-20)) | `games/quiz.js` | `#ff9aa8` (check contrast) | 2–30, plus the host | 30 s per question |
+| Live | `games/quiz.js` | `#ff9aa8` | 3–30, counting the host | 30 s per question |
 
 **The fun:** a quiz about your own team and company, written by the host, with a live leaderboard.
 
@@ -34,34 +34,27 @@
 | ask (host) | The question, the right answer, “3 of 5 answered” | Who picked what |
 | reveal | The right answer, the count per answer, top 5 and their own score | Who picked each wrong answer |
 
-The right answer is sent only to the host before `reveal`. Questions not yet asked are never sent to players.
+The right answer is sent only to the quizmaster before `reveal`: the host who started the quiz without a seat (`room.master`, [D-26](../platform/decisions.md)). Anyone who becomes host later, seated or a latecomer, never sees it. Questions not yet asked are never sent to players.
 
 ## Settings and content
-- `questions` (text, long): one per line, `Question? | right answer | wrong | wrong | wrong`. Up to 30 questions and 4,000 characters. Lines that don't parse are shown to the host in the lobby before starting.
+- `questions` (text, long): one per line, `Question? | right answer | wrong | wrong | wrong`. Up to 30 questions and 4,000 characters. A secret setting ([D-25](../platform/decisions.md)): only the host sees it, while they aren't playing. If a line doesn't fit, Start fails and names the line; nothing else changes.
 - `timer`: 15 s, 20 s (default), 30 s, 45 s, for `ask`
-- Built-in content: none. With no questions, the game can't start, and the lobby says so.
+- Built-in content: none. With no questions, Start fails with a message saying what to write.
 
 ## Weak spots
 - The host writing 10 questions in the lobby box is fiddly on a phone; it's easier on a laptop, pasted from notes.
 - Questions about colleagues should be kind; the rules text should say so.
+- With 2 players, the count per answer plus your own pick tells you the other player's pick. Accepted: it's shown only after the answer.
+- If the quizmaster leaves or someone else becomes host, nobody sees the answers any more; the new host can still move the quiz on.
 
 ## Decisions
 None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
 
 ## Open items
 From the [backlog](../backlog.md), scope `quiz`. Items scoped `all games` or `room` affect this game too.
-- [B-20](../backlog.md#b-20) Build Host Quiz
-- [B-22](../backlog.md#b-22) The host can sit out a game (needed first)
-
-## Open questions
-- Should the host be able to play too, with someone else writing the questions? That would need content from a player who isn't the host.
-- A small built-in general-knowledge pack, for when the host hasn't prepared?
-
-## Build notes
-- Copy `games/truth.js` for the one-item-per-turn loop.
-- Needs [B-22](../backlog.md#b-22): today every seated player is waited for, including the host.
-- The server records the time of each answer (`Date.now()` stored as a number, not a `Date`).
-- Tests: the right answer reaches only the host before `reveal`; later questions never leak; speed bonus; the host isn't waited for and doesn't score.
+- None.
 
 ## Ideas
 - Pairs with [B-07](../backlog.md#b-07), the scoreboard across games.
+- Let the host play too, with a player writing the questions.
+- A small built-in general-knowledge pack for when the host hasn’t prepared.

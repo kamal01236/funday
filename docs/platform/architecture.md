@@ -44,6 +44,7 @@ Rooms are kept in memory and saved to `data/rooms.json` within half a second of 
 - The token in the player's browser storage is their identity. Losing it means rejoining under a new name.
 - Players, including the host, can't see others' secrets. **Whoever runs the server can**, by reading `data/rooms.json`.
 - Anyone with a code can join, so codes shouldn't be posted publicly.
+- Room settings marked `secret` are left out of every view except the host's, and during a game only the host who runs it without a seat (`room.master`; `optsFor()` in `rooms.js`, D-25).
 - What each game keeps secret is in its sheet, under "What each player sees".
 
 ## Rate limits

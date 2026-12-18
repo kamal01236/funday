@@ -2,7 +2,7 @@
 
 | Status | Module | Colour | Players | Length |
 |---|---|---|---|---|
-| Proposed ([B-19](../backlog.md#b-19)) | `games/emoji.js` | `#6fd3ff` (check contrast) | 3–30 | 45 s per riddle |
+| Live | `games/emoji.js` | `#6fd3ff` | 3–30 | 45 s per riddle |
 
 **The fun:** squeezing a film, song or office phrase into a few emojis, then watching the room race to crack it.
 
@@ -42,29 +42,23 @@
 
 ## Settings and content
 - `category`: films, songs, office phrases, or mixed (default)
-- `timer`: 45 s (default), 30 s, 60 s, 90 s, for `guess`; `write` gets three times as long
-- Built-in content: `TITLES`, about 30 per category, well known internationally. Follow [content-style.md](../guides/content-style.md).
+- `timer`: 45 s (default), 30 s, 60 s, 90 s, for `guess`; `write` gets three times as long. There's no “no timer”: without one, a riddle nobody can crack waits for the host
+- Built-in content: `TITLES`, 30 per category, well known internationally. Follow [content-style.md](../guides/content-style.md).
 
 ## Weak spots
 - Films and songs differ by country; the team is international. “Office phrases” avoids that.
 - Close-spelling matching can accept a wrong answer that's spelled like the right one. Accepted.
 - Older phones show some emoji as boxes.
+- A swap deals a title nobody else holds, so you never get the answer to someone else's riddle.
+- Emoji checking uses `Intl.Segmenter`, which Node 18 and later have.
 
 ## Decisions
 None yet. IDs are shared with [platform decisions](../platform/decisions.md), which has the next free ID.
 
 ## Open items
 From the [backlog](../backlog.md), scope `emoji`. Items scoped `all games` or `room` affect this game too.
-- [B-19](../backlog.md#b-19) Build Emoji Riddles
-
-## Open questions
-- Should players write their own titles instead of being dealt one? It's more fun, but harder to keep fair.
-
-## Build notes
-- Copy `games/truth.js` (one player's item per turn, host-paced reveal).
-- First game where a phase ends by itself for a player once they're right: `waiting()` returns players who haven't solved it yet.
-- Needs a small edit-distance helper in `games/util.js`.
-- Tests: the answer doesn't leak in `guess`, including in other players' “solved” entries; wrong guesses reach only their author; emoji-only check.
+- None.
 
 ## Ideas
 - A hint button that costs the riddler a point and reveals the first letter.
+- Let players write their own titles instead of being dealt one.
