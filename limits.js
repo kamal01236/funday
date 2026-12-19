@@ -6,6 +6,8 @@ export const RULES = {
   create: { max: 10, ms: 3600_000 }, // new rooms an hour
   join: { max: 40, ms: 600_000 }, // joins in 10 minutes
   post: { max: 240, ms: 60_000 }, // all clicks and messages a minute
+  upload: { max: 90, ms: 600_000 }, // photos in 10 minutes
+  look: { max: 3000, ms: 60_000 }, // photos opened a minute: 30 people each opening 30
   watch: { max: 240, ms: 60_000 }, // live-update connections and polls a minute
 };
 export const MAX_ROOMS = 500; // across the whole server

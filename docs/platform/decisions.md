@@ -4,7 +4,7 @@ Why the shared parts (server, rooms, hosting) are the way they are. A decision a
 
 **Adding one:** take the next free ID (below), add a row to the index, and write the entry here if it's about the platform, or in the game's sheet if it's about one game. Don't edit old entries: replace them with a new one and mark the old one "Replaced by D-xx".
 
-**Next free ID: D-28**
+**Next free ID: D-30**
 
 | ID | Date | Decision | Where |
 |---|---|---|---|
@@ -35,6 +35,8 @@ Why the shared parts (server, rooms, hosting) are the way they are. A decision a
 | D-25 | 2026-12-18 | Secret settings reach only the host, and only while they aren't playing | here |
 | D-26 | 2026-12-18 | A game can let the host run it without a seat | here |
 | D-27 | 2026-12-18 | Draw It On: stars during the show, not a vote at the end | [sketch](../games/sketch.md#decisions) |
+| D-28 | 2026-12-19 | Photos are kept briefly, in their own files | here |
+| D-29 | 2026-12-19 | Rooms are deleted after 7 days | here |
 
 ### D-01 Run on a server
 Secret gift pairs, lies and anonymous authors must not reach other players' browsers, where developer tools would show them. A server can send each player only their own view.
@@ -86,3 +88,9 @@ Every player gets the room's settings, to show them as chips on the rules screen
 
 ### D-26 A game can let the host run it without a seat
 Host Quiz needs a quizmaster who knows the answers and isn't scored. A game sets `meta.hostSitsOut`; the host then gets no seat, so they're never waited for and never scored, and `view()` gets `isHost` to show them the answers. `room.master` records that host at the start; `isHost` is true only for them, so a latecomer who takes over as host isn't treated as the quizmaster. `meta.min` counts the host. The game's `start()` now runs before the room changes, so bad settings (such as an unreadable quiz line) leave the room as it was.
+
+### D-28 Photos are kept briefly, in their own files
+Swap Shop needs photos. They aren't in `rooms.json`, which is rewritten whole on every change. The owner asked for them to go as soon as a game ends, or after 24 hours. The final board shows them, so they stay 10 minutes after it appears, or until the host closes the game if that's sooner. Cropping happens in the browser, so the rest of the picture and its location never reach the server. A photo's address uses a key made from the player's token, not the token itself: people copy image addresses, and the token is their seat.
+
+### D-29 Rooms are deleted after 7 days
+The owner asked for 7 days instead of 30. A Secret Gift Swap with no moves for a week is deleted too, pairs included; `KEEP_DAYS` is there for that. The check also runs at startup, because a server that sleeps when idle may never reach the hourly one.

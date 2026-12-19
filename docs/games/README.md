@@ -20,6 +20,7 @@ The code is the final word. If a sheet and the code disagree, fix the sheet.
 | Emoji Riddles | `emoji` | `#6fd3ff` | 3–30 | 45 s per riddle | reveal | [emoji.md](emoji.md) |
 | Host Quiz | `quiz` | `#ff9aa8` | 3–30, counting the host | 30 s per question | reveal (the host runs it and doesn't play) | [quiz.md](quiz.md) |
 | Draw It On | `sketch` | `#e8d36b` | 4–30 | 10–15 min | show (step by step) | [sketch.md](sketch.md) |
+| Swap Shop | `swap` | `#d8b08c` | 3–30 | 1½ min per item, plus 5 min | wrapped, seen, drumroll, answer | [swap.md](swap.md) |
 
 ## Proposed
 
@@ -37,4 +38,5 @@ Copy [_template.md](_template.md) to `<id>.md`, fill it in, add a row under "Pro
 | Pass it on, then read back | `story.js` (`sketch.js` for drawings) |
 | One question at a time, everyone answers, host-paced reveal | `alike.js`, `quiz.js` |
 | Host runs it without playing | `quiz.js` (`meta.hostSitsOut`) |
+| Photos from players | `swap.js` |
 | Private results, long-running, late joiners | `gifts.js` |

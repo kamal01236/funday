@@ -3,7 +3,7 @@
 | Command | Where | What it covers | Time |
 |---|---|---|---|
 | `npm test` or `make test` | Windows or WSL, Node 18+ | Game rules, scoring, secrecy, host powers, people leaving | < 1 s |
-| `npm run e2e` | Windows, Node 22+, Edge or Chrome | Three browsers (four for Odd One Out and Draw It On) play all twelve games through the real server, with screenshots | ~2 min |
+| `npm run e2e` | Windows, Node 22+, Edge or Chrome | Three browsers (four for Odd One Out and Draw It On) play all thirteen games through the real server, with screenshots | ~2 min |
 
 Run both before calling a change done. Look at the e2e screenshots for any screen you changed, at desktop and phone width. The folder is printed at the end; set `SHOTS=<folder>` to choose it.
 
@@ -23,6 +23,9 @@ Run both before calling a change done. Look at the e2e screenshots for any scree
 | Emoji Riddles | Emojis only; the answer stays hidden; wrong guesses stay private; close spellings; moves on when all have cracked it |
 | Host Quiz | The host runs it without a seat; only the host sees the answer; bad question lines change nothing; speed bonus; a seated new host sees nothing extra |
 | Draw It On | Drawings are checked; only the step before yours; no authors in the show; no starring your own step; stars score |
+| Swap Shop (`test/swap.test.js`, as are the two below) | Items hidden until unwrapped; owners until their answer; reactions as counts; the owner's bluff; host removal; leavers in every phase; nobody gets their own item back |
+| Photos | Only small JPEGs; opened only by those who may see them; gone after the game, after 10 minutes of results, or after 24 hours |
+| Clean-up | Rooms go after 7 days, also at startup |
 | Secret settings | The host's own answers (`secret` options) never reach a seated player |
 | Rate limits (`test/limits.test.js`) | Stopped after the limit and let in again next window; addresses and rules counted apart; forwarded addresses trusted only behind a proxy |
 

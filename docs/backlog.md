@@ -21,7 +21,7 @@ Say it in plain words, such as “every game should have a 10-second countdown b
 
 ## Items
 
-**Next free ID: B-23**
+**Next free ID: B-25**
 
 | ID | Item | Scope | Status | Priority | Size | Depends on |
 |---|---|---|---|---|---|---|
@@ -43,7 +43,7 @@ A proposal; the owner reorders it. Within a wave, top first.
 3. **Later:** B-07, B-11.
 
 **Ordering rules**
-- An item that changes what every game must do (`all games`) goes before new games when it's wanted soon, so new games are built once instead of changed later. B-07 (scoreboard) touches all twelve games.
+- An item that changes what every game must do (`all games`) goes before new games when it's wanted soon, so new games are built once instead of changed later. B-07 (scoreboard) touches all thirteen games.
 - An item goes after anything in its “Depends on”.
 - Each new game is its own item, so one can be built, played and judged before the next.
 

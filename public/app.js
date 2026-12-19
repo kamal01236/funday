@@ -155,7 +155,7 @@ function render() {
   if (!$('#stage')) {
     app.innerHTML = `<header class="top">${brand}<div class="code"><span>Join code</span><b>${esc(S.code)}</b><button class="btn night" data-do="copy">Copy link</button></div></header>
       <div class="banner" id="offline" hidden>Connection lost. Reconnecting…</div><div id="notice"></div>
-      <div class="room"><main class="stage"><p class="clock" id="clock" hidden></p><div id="clip"></div><div id="stage"></div><div id="controls"></div>
+      <div class="room"><main class="stage"><p class="clock" id="clock" hidden></p><div id="clip"></div><div id="photo"></div><div id="stage"></div><div id="controls"></div>
         <div class="reacts" role="group" aria-label="React">${S.reactions.map((r) => `<button type="button" data-do="react" data-id="${r}" aria-label="React ${r}">${r}</button>`).join('')}</div></main>
       <aside class="side" id="side"></aside></div><div class="floaters" aria-hidden="true"></div>`;
   }
@@ -167,6 +167,7 @@ function render() {
   setHTML($('#stage'), stage(g));
   paint();
   mountClip();
+  mountPhoto();
   setHTML($('#controls'), controls(g));
   setHTML($('#side'), side());
   tickClock();
@@ -187,6 +188,13 @@ function mountClip(again) {
   if (!again && el.dataset.key === (key || '')) return;
   el.dataset.key = key || '';
   el.innerHTML = src ? `<iframe src="${esc(src)}" title="The clip" allow="autoplay; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>` : '';
+}
+/** So does the item on show, so live reactions never make it flicker. */
+function mountPhoto() {
+  const el = $('#photo'), x = S.playing && S.me.seated && S.game === 'swap' && S.view.phase !== 'end' ? S.view.item : null, key = x ? x.photo ?? 'gone' : '';
+  if ((el.dataset.key ?? '') === key) return;
+  el.dataset.key = key;
+  el.innerHTML = x ? photo(x, 'unwrap') : '';
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const redrawStage = () => { setHTML($('#stage'), stage(gameOf(S.game))); paint(); };
@@ -357,6 +365,7 @@ function sketchOn(cv, strokes) {
 }
 function paint() {
   document.querySelectorAll('canvas[data-art]').forEach((cv) => sketchOn(cv, arts[+cv.dataset.art]));
+  paintCrop();
   const pad = $('#pad');
   if (pad) sketchOn(pad, ui.strokes);
 }
@@ -387,7 +396,114 @@ const lift = () => { if (!pen) return; pen = null; const m = $('#ink'); if (m) m
 document.addEventListener('pointerup', lift);
 document.addEventListener('pointercancel', lift);
 
+/* ---------- photos (Swap Shop) ---------- */
+const photo = (x, cls = '') => (!x.photo ? '<p class="shot gone">📦<small>Photo deleted</small></p>' : `<img class="shot ${cls}" src="/api/rooms/${esc(code)}/photo/${esc(x.photo)}?key=${encodeURIComponent(S.me.photoKey)}" alt="${esc(x.name)}" width="800" height="800">`);
+const SHOT = 800; // pixels each way, once cropped
+/** Keep the photo over the frame. The slider goes from the whole photo to 4 times closer than filling the frame. */
+function placeSnap() {
+  const s = ui.snap, fit = SHOT / Math.max(s.img.width, s.img.height), fill = SHOT / Math.min(s.img.width, s.img.height);
+  s.k = Math.min(fill * 4, Math.max(fit, s.k));
+  const hold = (c, size) => { const spare = size * s.k - SHOT; return spare <= 0 ? SHOT / 2 : Math.min(SHOT / 2 + spare / 2, Math.max(SHOT / 2 - spare / 2, c)); };
+  s.x = hold(s.x, s.img.width); s.y = hold(s.y, s.img.height);
+  return { fit, fill };
+}
+function paintCrop() {
+  const cv = $('#crop'), s = ui.snap;
+  if (!cv || !s) return;
+  const { fit, fill } = placeSnap(), x = cv.getContext('2d'), w = s.img.width * s.k, h = s.img.height * s.k;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, SHOT, SHOT);
+  x.drawImage(s.img, s.x - w / 2, s.y - h / 2, w, h);
+  $('#zoom').value = Math.round((Math.log(s.k / fit) / Math.log((fill * 4) / fit)) * 100);
+}
+async function loadSnap(file) {
+  const step = S.step;
+  let bmp;
+  try { bmp = await createImageBitmap(file); } catch { return toast('That photo can’t be opened. Try another one, or take a new one.'); }
+  // A smaller copy: phone photos are far bigger than the frame, and slow to drag around.
+  const k = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)), img = document.createElement('canvas');
+  img.width = Math.max(1, Math.round(bmp.width * k)); img.height = Math.max(1, Math.round(bmp.height * k));
+  img.getContext('2d').drawImage(bmp, 0, 0, img.width, img.height);
+  bmp.close();
+  if (S?.step !== step) return;
+  ui.snap = { img, x: SHOT / 2, y: SHOT / 2, k: SHOT / Math.min(img.width, img.height) };
+  redrawStage();
+}
+/** Send the cropped square. Drawing it on a canvas has already dropped hidden details, such as where it was taken. */
+async function sendSnap() {
+  let blob;
+  for (const q of [0.85, 0.7, 0.5, 0.3]) { blob = await new Promise((ok) => $('#crop').toBlob(ok, 'image/jpeg', q)); if (blob && blob.size <= 300_000) break; }
+  let res;
+  try { res = await fetch(`/api/rooms/${code}/photo?token=${encodeURIComponent(token)}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob }); }
+  catch { throw new Error('Can’t reach the game. Check your connection.'); }
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'The photo didn’t arrive. Try again.');
+}
+const moveSnap = (dx, dy) => { ui.snap.x += dx; ui.snap.y += dy; paintCrop(); };
+const zoomSnap = (by) => { const s = ui.snap, old = s.k; s.k *= by; placeSnap(); const r = s.k / old; s.x = SHOT / 2 + (s.x - SHOT / 2) * r; s.y = SHOT / 2 + (s.y - SHOT / 2) * r; paintCrop(); };
+const fingers = new Map(); // on the crop frame: one drags, two pinch
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.id !== 'crop' || !ui.snap) return;
+  try { e.target.setPointerCapture(e.pointerId); } catch { /* not a real pointer */ }
+  fingers.set(e.pointerId, [e.clientX, e.clientY]);
+});
+document.addEventListener('pointermove', (e) => {
+  const was = fingers.get(e.pointerId);
+  if (!was || !ui.snap || !$('#crop')) return;
+  const now = [e.clientX, e.clientY], other = [...fingers].find(([k]) => k !== e.pointerId)?.[1], k = SHOT / $('#crop').getBoundingClientRect().width;
+  fingers.set(e.pointerId, now);
+  if (other) { const gap = (p) => Math.hypot(p[0] - other[0], p[1] - other[1]) || 1; zoomSnap(gap(now) / gap(was)); } else moveSnap((now[0] - was[0]) * k, (now[1] - was[1]) * k);
+});
+for (const t of ['pointerup', 'pointercancel']) document.addEventListener(t, (e) => fingers.delete(e.pointerId));
+document.addEventListener('keydown', (e) => {
+  const d = { ArrowLeft: [-20, 0], ArrowRight: [20, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key];
+  if (e.target.id !== 'crop' || !d || !ui.snap) return;
+  e.preventDefault(); moveSnap(...d);
+});
+const pitchOf = (x) => `<blockquote class="quote">${esc(x.pitch)}</blockquote>`;
+const tallies = (x) => `<ul class="chips" aria-label="Reactions">${x.counts.map((c) => `<li>${esc(c.label)} <strong>${c.count}</strong></li>`).join('')}</ul>`;
+const wanters = (x, none) => `<p class="wants"><strong>${x.wants.length ? `Wanted by ${esc(list(x.wants))}` : none}</strong></p>`;
+const remarks = (x, host) => (x.says.length ? `<ul class="chat">${x.says.map((s) => `<li><strong>${esc(s.name)}:</strong> ${esc(s.text)}${host ? ` <button class="link" id="hush-${x.k}-${s.id}" data-do="hush" data-id="${x.k}.${s.id}" aria-label="Remove ${esc(s.name)}’s comment">Remove</button>` : ''}</li>`).join('')}</ul>` : '');
+const feedback = (x, host) => `${tallies(x)}${wanters(x, 'Nobody wants it yet')}${remarks(x, host)}`;
+const pull = (v, k) => (v.host ? `<button class="link" id="pull-${k}" data-do="pull" data-id="${k}">Remove this item</button>` : '');
+
 const screens = {
+  swap: {
+    list(v) {
+      if (v.mine) return `${h2('Your item is wrapped')}<p>Nobody knows it’s yours. Keep a straight face.</p><div class="thing">${photo(v.mine)}<div><h3>${esc(v.mine.name)}</h3>${pitchOf(v.mine)}</div></div>`;
+      const main = ui.snap ? '' : 'main';
+      const pick = `<div class="row"><label class="btn ${main} cam">Take a photo<input class="sr" type="file" id="camera" accept="image/*" capture="environment" data-photo></label><label class="btn ${main}">${ui.snap ? 'Choose another photo' : 'Choose a photo'}<input class="sr" type="file" id="file" accept="image/*" data-photo></label></div>`;
+      const me = Math.max(0, S.players.findIndex((p) => p.id === S.me.id));
+      return `${h2('Put something up for swap', v.theme ? `Theme: ${esc(v.theme)}` : '')}<p>A funny gift, an old toy, a jacket you never wear. Show only the item, with no people in the picture.</p>
+        ${ui.snap ? `<canvas id="crop" class="pad" width="${SHOT}" height="${SHOT}" tabindex="0" role="img" aria-label="Your photo. Use the arrow keys to move it."></canvas><div class="field zoom"><label for="zoom">Zoom</label><input id="zoom" type="range" min="0" max="100"></div><p class="hint">Drag the photo and zoom in until only your item shows.</p>` : ''}${pick}
+        ${ui.snap ? `<form data-form="item"><div class="field"><label for="itemname">What is it?</label><input id="itemname" data-draft maxlength="40" autocomplete="off" required placeholder="Singing fish"></div>
+        <div class="field"><label for="pitch">Your sales pitch (shown before it’s unwrapped, so don’t say what it is)</label><input id="pitch" data-draft maxlength="120" autocomplete="off" required placeholder="${esc(v.pitches[me % v.pitches.length])}"></div>
+        <div class="row"><button class="btn main">Wrap it up</button></div></form>` : ''}`;
+    },
+    wrapped: (v) => `${h2('What could it be?', `Item ${v.turn} of ${v.of}`)}<div class="parcel" aria-hidden="true">🎁</div>${pitchOf(v)}${v.you ? '<p class="hint">This one’s yours. Play along.</p>' : '<p class="hint">Guess out loud.</p>'}${pull(v, v.k)}`,
+    look(v) {
+      const x = v.item, m = v.mine;
+      return `${h2(esc(x.name), `Item ${v.turn} of ${v.of}`)}${pitchOf(x)}${v.you ? '<p class="hint">This one’s yours. Join in so nobody can tell.</p>' : ''}
+        <div class="vibes" role="group" aria-label="Your reaction">${x.counts.map((c) => pickBtn('itemvibe', c.key, m.vibe === c.key, `${esc(c.label)} <strong>${c.count}</strong>`)).join('')}</div>
+        <div class="row">${pickBtn('wantit', 'now', m.want, m.want ? '🙋 You want it!' : '🙋 I want it!')}</div>${wanters(x, 'Nobody wants it yet')}
+        <form data-form="remark"><div class="field"><label for="remark">${m.said ? 'Change your comment' : 'Comment (everyone sees your name)'}</label><input id="remark" data-draft maxlength="120" autocomplete="off" required></div><div class="row"><button class="btn main">Post</button></div></form>${remarks(x, v.host)}
+        <div class="row">${m.done ? '<p><strong>You’re done.</strong> You can still change your mind until everyone is.</p>' : `<button class="btn main" id="lookDone" data-do="lookDone" ${m.vibe ? '' : 'disabled'}>${m.vibe ? 'I’m done' : 'Pick a reaction first'}</button>`}${pull(v, x.k)}</div>`;
+    },
+    seen: (v) => `${h2(esc(v.item.name), `Item ${v.turn} of ${v.of}`)}${pitchOf(v.item)}${feedback(v.item, v.host)}<p class="twist">Whose could it be? You’ll guess at the end.</p>${pull(v, v.item.k)}`,
+    guess(v) {
+      const picks = v.done ? v.mine : (ui.owners ??= {}), used = Object.values(picks);
+      return `${h2(v.done ? 'Your guesses are in' : 'Whose is whose?')}<p>${v.done ? 'The answers come once everyone has guessed.' : 'Pick an owner for each item. Reactions and comments are your clues. Leave one blank if you have no idea.'}</p>
+        <div class="list">${v.items.map((x) => `<div class="thing">${photo(x)}<div><h3>${esc(x.name)}</h3>${x.yours ? '<p class="hint">This one’s yours.</p>' : v.done ? `<p>Your guess: <strong>${esc(v.suspects.find((p) => p.id === picks[x.k])?.name ?? 'none')}</strong></p>` : `<label for="owner-${x.k}">Who brought it?</label><select id="owner-${x.k}" data-owner="${x.k}"><option value="">No idea</option>${v.suspects.map((p) => `<option value="${p.id}" ${picks[x.k] === p.id ? 'selected' : ''}>${esc(p.name)}${used.includes(p.id) && picks[x.k] !== p.id ? ' (picked already)' : ''}</option>`).join('')}</select>`}
+          ${pitchOf(x)}${feedback(x, v.host)}${pull(v, x.k)}</div></div>`).join('')}</div>
+        ${v.done ? '' : '<div class="row"><button class="btn main" id="castOwners" data-do="castOwners">Lock in my guesses</button></div>'}`;
+    },
+    drumroll: (v) => `${h2('Whose was it?', `Answer ${v.turn} of ${v.of}`)}<p>${esc(v.item.name)}</p><h3>The team thinks…</h3><div class="list">${v.votes.map((x) => `<div class="answer"><strong>${esc(x.name)}</strong><small>${n(x.count, 'vote')}</small></div>`).join('') || '<p class="hint">Nobody dared to guess.</p>'}</div>${v.you ? '<p class="hint">It’s yours. Say nothing.</p>' : ''}${pull(v, v.item.k)}`,
+    answer: (v) => `${h2(`It was ${esc(v.owner)}’s!`, `Answer ${v.turn} of ${v.of}`)}<p class="twist">${v.you ? 'Your turn: tell everyone the story behind it.' : `${esc(v.owner)}, tell us the story.`}</p>
+      <div class="list">${v.guesses.map((x) => `<div class="answer ${x.right ? 'odd' : ''}">${esc(x.name)} guessed ${esc(x.guess)}${x.right ? ' <strong>(right)</strong>' : ''}</div>`).join('') || '<p class="hint">No guesses</p>'}</div>${feedback(v.item)}<h3>Scores</h3>${board(v.board)}`,
+    end: (v) => `${won(v)}${board(v.board)}<h3>The final board</h3><div class="list">${v.items.map((x) => `<div class="thing">${photo(x)}<div><p class="verdict v${Math.min(2, x.wants.length)}">${['😅 No buyer found', '✅ Sold!', '🔥 Bidding war'][Math.min(2, x.wants.length)]}</p><h3>${esc(x.name)}</h3><p class="hint">Brought by ${esc(x.owner)}</p>${wanters(x, 'Nobody wanted it')}${tallies(x)}${remarks(x)}
+      ${x.to ? `<p class="takes ${x.toYou ? 'mine' : ''}">🎁 ${x.wished ? `Goes home with ${x.toYou ? 'you' : esc(x.to)}` : `Surprise! It’s ${x.toYou ? 'yours' : `${esc(x.to)}’s`} now`}</p>` : ''}</div></div>`).join('')}</div>
+      <h3>Awards</h3>${prizes([['Most wanted', v.wanted, (c) => `Wanted by ${c}`], ['Crowd favourite', v.favourite, (c) => `❤️ ${c}`], ['Biggest laugh', v.laugh, (c) => `😂 ${c}`], ['Unsellable legend', v.legend, (c) => (c ? `No buyers, but 😂 ${c}` : 'No buyers at all')], ['Best detective', v.detective, (c) => n(c, 'right guess')], ['Best disguise', v.disguise, (c) => `Fooled people ${times(c, 'time', 'times')}`]])}
+      <p class="hint">The swap is a suggestion: hand the items over yourselves. Photos are deleted 10 minutes after this board appears, or sooner if the host closes the game.</p>`,
+  },
+
   story: {
     write(v) {
       const k = `Line ${v.turn} of ${v.turns}`;
@@ -638,6 +754,12 @@ const clicks = {
   wipe() { if (ui.strokes?.length && confirm('Clear your drawing?')) { ui.strokes = []; redrawStage(); } },
   sendArt: () => (ui.strokes?.length ? act({ strokes: ui.strokes }) : toast('Draw something first.')),
   star: (id) => act({ k: +id }),
+  itemvibe: (id) => act({ vibe: id }),
+  wantit: () => act({ want: !S.view.mine.want }),
+  lookDone: () => act({ done: true }),
+  castOwners: () => act({ picks: ui.owners ?? {} }),
+  pull: (k) => confirm('Remove this item and its photo for everyone?') && doIt('curate', { data: { op: 'item', k: +k } }),
+  hush(id) { const [k, by] = id.split('.'); if (confirm('Remove this comment?')) doIt('curate', { data: { op: 'say', k: +k, by } }); },
 };
 for (const k of [0, 1, 2]) clicks[`award${k}`] = (id) => { (ui.awards ??= [])[k] = +id; redrawStage(); };
 
@@ -646,7 +768,17 @@ document.addEventListener('click', (e) => {
   if (b && !b.disabled) clicks[b.dataset.do]?.(b.dataset.id);
 });
 document.addEventListener('input', (e) => { if (S && e.target.matches('[data-draft]')) drafts[`${S.step}|${e.target.id}`] = e.target.value; });
-document.addEventListener('change', (e) => { const key = e.target.dataset.opt; if (key) doIt('option', { key, value: e.target.value }); });
+document.addEventListener('change', (e) => {
+  const { opt: key, owner } = e.target.dataset;
+  if (key) doIt('option', { key, value: e.target.value });
+  if (owner) { (ui.owners ??= {})[owner] = e.target.value; redrawStage(); }
+  if (e.target.matches('[data-photo]') && e.target.files[0]) loadSnap(e.target.files[0]);
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'zoom' || !ui.snap) return;
+  const { fit, fill } = placeSnap();
+  zoomSnap((fit * ((fill * 4) / fit) ** (e.target.value / 100)) / ui.snap.k);
+});
 document.addEventListener('submit', async (e) => {
   const f = e.target, kind = f.dataset.form;
   if (!kind) return;
@@ -676,6 +808,18 @@ document.addEventListener('submit', async (e) => {
     const box = $('#more', f);
     if (await act({ ideas: [box.value] })) { delete drafts[`${S.step}|more`]; box.value = ''; }
     btn.disabled = false;
+    return;
+  }
+  if (kind === 'item') {
+    const data = { name: val('itemname'), pitch: val('pitch') };
+    try { await sendSnap(); } catch (err) { toast(err.message); btn.disabled = false; return; }
+    if (!await act(data)) btn.disabled = false;
+    return;
+  }
+  if (kind === 'remark') {
+    const ok = await act({ say: val('remark') }), box = $('#remark'), post = $('[data-form=remark] .main');
+    if (ok) { delete drafts[`${S.step}|remark`]; if (box) box.value = ''; }
+    if (post) post.disabled = false;
     return;
   }
   if (kind === 'crack') { // a wrong guess keeps the form, so clear it for the next try

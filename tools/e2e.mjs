@@ -1,4 +1,4 @@
-// Plays all twelve games in a real browser with three players (four for the games that need them). Needs Node 22+ and Edge or Chrome.
+// Plays all thirteen games in a real browser with three players (four for the games that need them). Needs Node 22+ and Edge or Chrome.
 // Run: npm run e2e. Screenshots go to SHOTS, or a temporary folder.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,7 +17,7 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'funday-'));
 const D = process.env.SHOTS || tmp;
 fs.mkdirSync(D, { recursive: true });
 const URL0 = 'http://localhost:3977';
-const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, PORT: '3977', HOST: '', DATA_DIR: path.join(tmp, 'data') }, stdio: 'inherit' });
+const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, PORT: '3977', HOST: '', TRUST_PROXY: '1', DATA_DIR: path.join(tmp, 'data') }, stdio: 'inherit' });
 const ed = spawn(browser, ['--headless=new', '--remote-debugging-port=9377', `--user-data-dir=${path.join(tmp, 'browser')}`, '--no-first-run', 'about:blank'], { stdio: 'ignore' });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let ver;for(let i=0;i<60&&!ver;i++){await sleep(300);try{ver=await(await fetch('http://127.0.0.1:9377/json/version')).json()}catch{}}
@@ -27,9 +27,10 @@ ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.id){const[a,b]=pend.get(m.id);m
  else if(m.method==='Runtime.exceptionThrown')console.log('EXC',m.params.exceptionDetails.exception?.description);
  else if(m.method==='Log.entryAdded'&&m.params.entry.level==='error'&&!m.params.entry.url?.endsWith('/join'))console.log('LOG',m.params.entry.text,m.params.entry.url);
  else if(m.method==='Page.javascriptDialogOpening'){console.log('dialog:',m.params.message);cdp('Page.handleJavaScriptDialog',{accept:true},m.sessionId)}};
-const cdp=(method,params={},sessionId)=>new Promise((a,b)=>{const i=++id;pend.set(i,[a,b]);ws.send(JSON.stringify({id:i,method,params,sessionId}))});
+const cdp=(method,params={},sessionId)=>new Promise((a,b)=>{const i=++id,late=setTimeout(()=>b(new Error('the browser stopped answering: '+method)),30000);pend.set(i,[(v)=>{clearTimeout(late);a(v)},(e)=>{clearTimeout(late);b(e)}]);ws.send(JSON.stringify({id:i,method,params,sessionId}))});
+let pages=0; // each browser gets its own address, like teammates at home, so together they don't hit the limit for one address
 async function page(w,h){const{browserContextId}=await cdp('Target.createBrowserContext');const{targetId}=await cdp('Target.createTarget',{url:'about:blank',browserContextId});const{sessionId:s}=await cdp('Target.attachToTarget',{targetId,flatten:true});
- for(const m of['Page.enable','Runtime.enable','Log.enable'])await cdp(m,{},s);await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<500},s);
+ for(const m of['Page.enable','Runtime.enable','Log.enable'])await cdp(m,{},s);await cdp('Network.enable',{},s);await cdp('Network.setExtraHTTPHeaders',{headers:{'X-Forwarded-For':`10.0.0.${++pages}`}},s);await cdp('Emulation.setDeviceMetricsOverride',{width:w,height:h,deviceScaleFactor:1,mobile:w<500},s);
  const P={ev:async x=>{const r=await cdp('Runtime.evaluate',{expression:x,awaitPromise:true,returnByValue:true,userGesture:true},s);if(r.exceptionDetails)throw new Error(x+' '+r.exceptionDetails.exception?.description);return r.result.value},
  go:u=>cdp('Page.navigate',{url:u},s),
  wait:async(sel,t=8000)=>{for(let e=Date.now()+t;Date.now()<e;){if(await P.ev(`!!document.querySelector(${JSON.stringify(sel)})`).catch(()=>0))return;await sleep(50)}throw new Error('no '+sel+': '+await P.ev('document.body.innerText'))},
@@ -136,7 +137,23 @@ try{
  for(const p of ps){await p.wait('#pad');await drawOn(p);await p.click('#sendArt')}
  for(let k=0;k<4;k++){await a.text(`Chain ${k+1} of 4`);for(let i=0;i<3;i++)await a.click('#next');for(const p of ps)if(await p.ev('!!document.querySelector("[data-do=star]")'))await p.click('[data-do=star]');if(k==0)await a.shot('sketch-show');await a.click('#next')}
  await a.text('What’s next?');await a.shot('sketchend');
+ // swap shop, with photos drawn in the page
+ await a.click('#game-swap');await a.wait('#opt-theme');await a.set('#opt-theme','Worst gift <b>ever</b>');await a.click('#start');await ready();
+ const snap=(p,i)=>p.ev(`(async()=>{const c=document.createElement('canvas');c.width=1600;c.height=1000;const x=c.getContext('2d');x.fillStyle='hsl(${i*90} 60% 70%)';x.fillRect(0,0,1600,1000);x.font='500px serif';x.fillText(['🐟','🧣','☂️','🤖'][${i}],550,700);const b=await new Promise(r=>c.toBlob(r,'image/png')),d=new DataTransfer();d.items.add(new File([b],'x.png',{type:'image/png'}));const f=document.querySelector('#file');f.files=d.files;f.dispatchEvent(new Event('change',{bubbles:true}))})()`);
+ for(const[i,p]of ps.entries()){await p.wait('#file');if(p===b)await b.shot('swap-pick-m');await snap(p,i);await p.wait('#crop');
+  await p.ev(`(()=>{const c=document.querySelector('#crop'),ev=(t,x,y)=>c.dispatchEvent(new PointerEvent(t,{clientX:x,clientY:y,bubbles:true,pointerId:3}));ev('pointerdown',100,100);ev('pointermove',130,100);ev('pointerup',130,100);const z=document.querySelector('#zoom');z.value=45;z.dispatchEvent(new Event('input',{bubbles:true}))})()`);
+  await p.set('#itemname',['Singing fish','Scarf <i>deluxe</i>','Broken umbrella','Robot'][i]);await p.set('#pitch','Barely used, honest. '+i);if(p===b)await b.shot('swap-crop-m');if(p===a)await a.shot('swap-crop');await p.click('form .main');if(p===a){await a.text('Your item is wrapped');await a.shot('swap-mine')}}
+ const shown=(p,q)=>p.ev(`(async()=>{const l=[...document.querySelectorAll('${q}')];for(let i=0;i<60&&!l.every(x=>x.complete);i++)await new Promise(r=>setTimeout(r,50));return l.every(x=>x.naturalWidth===800)?l.length:0})()`);
+ for(let t=0;t<4;t++){await b.text(`Item ${t+1} of 4`);await b.wait('.parcel');if(t==0)await b.shot('swap-wrapped-m');if(await b.ev("!!document.querySelector('.shot')"))throw new Error('photo sent while wrapped');await a.click('#next');
+  for(const p of ps)await p.wait('#photo .shot');if(!await shown(b,'#photo .shot'))throw new Error('photo did not load');
+  await c.set('#remark','half typed');await b.click('#itemvibe-lol');await a.text('Made me laugh 1');if(await c.ev("document.querySelector('#remark').value")!=='half typed')throw new Error('comment draft lost');
+  if(t<3){await b.click('#wantit-now');await c.click('#wantit-now');await a.text('Wanted by')}await b.set('#remark','I had one <u>once</u>');await b.click('[data-form=remark] .main');await a.text('I had one <u>once</u>');
+  for(const p of [a,c,d])await p.click('#itemvibe-love');if(t==0){await a.shot('swap-look');await b.shot('swap-look-m')}for(const p of ps)await p.click('#lookDone');
+  await a.text('Whose could it be?');if(t==0)await a.shot('swap-seen');await a.click('#next')}
+ for(const p of ps){await p.wait('#castOwners');await p.ev("for(const id of [...document.querySelectorAll('[data-owner]')].map(s=>s.id)){const s=document.getElementById(id);s.selectedIndex=1;s.dispatchEvent(new Event('change',{bubbles:true}))}");if(p===a){if(await shown(a,'.thing .shot')!==4)throw new Error('photos missing on the guess screen');await a.shot('swap-guess')}if(p===b)await b.shot('swap-guess-m');await p.click('#castOwners')}
+ for(let t=0;t<4;t++){await a.text('The team thinks');if(t==0)await a.shot('swap-drumroll');await a.click('#next');await a.text('It was');if(t==0)await b.shot('swap-answer-m');await a.click('#next')}
+ await a.text('The final board');if(await shown(a,'.thing .shot')!==4)throw new Error('photos missing on the final board');await a.shot('swapend');await b.shot('swapend-m');
  await a.click('#rematch');await b.wait('#ready');await a.text('Get ready');await a.click('#end');await a.wait('#game-story');await a.ev('document.querySelector("[data-do=kick]").click()');await sleep(800);console.log('kicked b sees:',(await b.ev('document.body.innerText')).slice(0,30),'| c:',(await c.ev('document.body.innerText')).slice(0,30));
  passed=true;console.log('E2E OK. Screenshots: '+D);
 }catch(e){console.log('FAIL',e.message)}
-await cdp('Browser.close').catch(()=>{});ed.kill();srv.kill();process.exit(passed?0:1);
+await Promise.race([cdp('Browser.close').catch(()=>{}),sleep(5000)]);ed.kill();srv.kill();process.exit(passed?0:1);

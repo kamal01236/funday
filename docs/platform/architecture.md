@@ -27,6 +27,8 @@ A game is one module, `games/<id>.js`, with the exports listed in the `add-game`
 | `GET /api/rooms/:code` | Does it exist, and which game |
 | `POST /api/rooms/:code/join` `{name}` | Join. Returns `{code, token}` |
 | `GET /api/rooms/:code/events?token=` | Live view |
+| `POST /api/rooms/:code/photo?token=` | Upload a JPEG for the game, only while it asks for one |
+| `GET /api/rooms/:code/photo/:id?key=` | Open a photo, only while it's on that player's screen |
 | `POST /api/rooms/:code/do` `{token, type, step, …}` | Host: `game option start next flip lobby kick` (`flip {key}` switches a game's mid-game setting, if the module exports `flip`; `game` and `start` also work from the results screen; `next` on the rules screen starts the game). Anyone: `act leave claim react ready wish` (`wish {game}` toggles) |
 
 The live view also carries `timeLeft` (milliseconds, or null) and the reaction list. A reaction arrives as a separate message, `{react: {emoji, name}}`.
@@ -37,12 +39,21 @@ The live view also carries `timeLeft` (milliseconds, or null) and the reaction l
 
 `deadline` is when the turn timer runs out (or null). `armed` is the step it was set for, so it's only set once per step.
 
-Rooms are kept in memory and saved to `data/rooms.json` within half a second of a change. They're deleted after 30 days without activity.
+Rooms are kept in memory and saved to `data/rooms.json` within half a second of a change. They're deleted after 7 days without a move (`KEEP_DAYS` changes it). The check runs at startup and every hour.
+
+## Photos
+
+A game that takes photos exports `wantsPhoto(g, id)`, `photo(g, id, photoId)`, `photos(g)` and `dropPhotos(g)`. Swap Shop is the only one so far ([D-28](decisions.md#d-28-photos-are-kept-briefly-in-their-own-files)).
+
+- The browser crops and shrinks the photo to an 800 × 800 JPEG, which also drops hidden details such as where it was taken. The server accepts only JPEGs up to 300 KB and 1200 pixels a side, and 200 MB in all.
+- Files are in `data/photos/<room>/`. The game state holds only their long random ids.
+- A photo opens only if its id is in that player's current view. The address carries a key that opens photos and nothing else, so sharing it doesn't give the seat away.
+- `tidy()` deletes every file no game still uses, after each save. A game lets go of its photos when it's closed or replaced, 10 minutes after its results appear, or 24 hours after its first upload (`expirePhotos()` in `rooms.js`). A server that's asleep does this when it wakes.
 
 ## Privacy
 
 - The token in the player's browser storage is their identity. Losing it means rejoining under a new name.
-- Players, including the host, can't see others' secrets. **Whoever runs the server can**, by reading `data/rooms.json`.
+- Players, including the host, can't see others' secrets. **Whoever runs the server can**, by reading `data/rooms.json` and `data/photos/`.
 - Anyone with a code can join, so codes shouldn't be posted publicly.
 - Room settings marked `secret` are left out of every view except the host's, and during a game only the host who runs it without a seat (`room.master`; `optsFor()` in `rooms.js`, D-25).
 - What each game keeps secret is in its sheet, under "What each player sees".
@@ -51,12 +62,13 @@ Rooms are kept in memory and saved to `data/rooms.json` within half a second of 
 
 `limits.js` counts requests per visitor address in fixed windows, in memory only ([D-18](decisions.md#d-18-rate-limits-are-per-address-generous-and-kept-in-memory)):
 
-- 30 new rooms an hour
-- 120 joins in 10 minutes
-- 600 actions a minute
-- 600 live-update connections or polls a minute
+- 10 new rooms an hour
+- 40 joins in 10 minutes
+- 240 actions a minute
+- 240 live-update connections or polls a minute
+- 90 photo uploads in 10 minutes, and 3000 photos opened a minute
 
-There's also a cap of 5000 rooms on the server. Over a limit, the server answers 429 and the client retries as it does after any dropped connection. The limits are high because a whole office can share one address. How the visitor's address is found is in [hosting.md](hosting.md#visitor-address).
+There's also a cap of 500 rooms on the server. Over a limit, the server answers 429 and the client retries as it does after any dropped connection. The limits are high because a whole office can share one address. How the visitor's address is found is in [hosting.md](hosting.md#visitor-address).
 
 ## Look and feel
 

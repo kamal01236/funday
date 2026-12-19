@@ -12,15 +12,18 @@ import * as define from './games/define.js';
 import * as emoji from './games/emoji.js';
 import * as quiz from './games/quiz.js';
 import * as sketch from './games/sketch.js';
+import * as swap from './games/swap.js';
 import { fail, text } from './games/util.js';
 
-export const games = { story, gifts, truth, excuses, clips, alike, who, odd, define, emoji, quiz, sketch };
+export const games = { story, gifts, truth, excuses, clips, alike, who, odd, define, emoji, quiz, sketch, swap };
 export const catalogue = Object.values(games).map((m) => m.meta);
 export const rooms = new Map();
 
 const REACTIONS = ['😂', '😮', '👏', '🔥', '💀', '❤️'], REACT_GAP_MS = 400;
 const lastReact = new Map(); // playerId -> time of their last reaction
-const MAX_PLAYERS = 30, AWAY_MS = 20_000, KEEP_MS = 30 * 864e5;
+const MAX_PLAYERS = 30, AWAY_MS = 20_000;
+const days = Number(process.env.KEEP_DAYS);
+export const KEEP_DAYS = days > 0 ? days : 7; // rooms, and their photos, are deleted after this long without a move
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
 const bootedAt = Date.now();
 const online = new Map(); // playerId -> open connections
@@ -77,7 +80,33 @@ export function disconnected(id) {
   const n = (online.get(id) || 1) - 1;
   if (n > 0) online.set(id, n); else { online.delete(id); leftAt.set(id, Date.now()); }
 }
-export function sweep() { for (const [code, r] of rooms) if (Date.now() - r.touched > KEEP_MS) rooms.delete(code); }
+export function sweep() { for (const [code, r] of rooms) if (Date.now() - r.touched > KEEP_DAYS * 864e5) rooms.delete(code); }
+
+/** Photos: a game that takes them exports wantsPhoto(), photo(), photos() and dropPhotos(). */
+export function checkPhoto(room, p) {
+  if (!room.g || room.intro || !active(room).includes(p.id) || !games[room.game].wantsPhoto?.(room.g, p.id)) fail('This game isn’t asking for a photo right now.');
+}
+export function setPhoto(room, p, id) {
+  checkPhoto(room, p);
+  if (!photosOf(room).length) { room.photoAt = Date.now(); room.photoEnd = null; } // this game's first photo
+  games[room.game].photo(room.g, p.id, id);
+  room.touched = Date.now();
+}
+/** Photos go 10 minutes after the results appear, so the final board can still be read, and after 24 hours whatever happens. */
+const PHOTO_MS = 24 * 3600_000, BOARD_MS = 600_000;
+function expirePhotos(room, now) {
+  if (!photosOf(room).length) return false;
+  if (room.g.phase === 'end') room.photoEnd ??= now;
+  if (now < (room.photoAt ?? 0) + PHOTO_MS && !(room.photoEnd && now >= room.photoEnd + BOARD_MS)) return false;
+  games[room.game].dropPhotos(room.g);
+  return true;
+}
+export const photosOf = (room) => (room?.g && games[room.game].photos?.(room.g)) || [];
+/** A key that opens photos and nothing else. A copied photo address would otherwise hand over the player's token, and so their seat. */
+export const photoKey = (p) => createHash('sha256').update(`photo|${p.token}`).digest('base64url');
+export const playerByPhotoKey = (room, key) => here(room).find((p) => photoKey(p) === key);
+/** A player may open a photo only while it's on their own screen. */
+export const seesPhoto = (room, p, id) => photosOf(room).includes(id) && JSON.stringify(viewFor(room, p).view).includes(`"${id}"`);
 
 /** Start the turn timer when a new timed step begins; clear it otherwise. */
 function arm(room) {
@@ -92,7 +121,8 @@ function arm(room) {
 export function tick(now = Date.now()) {
   const changed = [];
   for (const room of rooms.values()) {
-    if (!room.deadline || room.deadline > now) continue;
+    const faded = expirePhotos(room, now);
+    if (!room.deadline || room.deadline > now) { if (faded) changed.push(room); continue; }
     room.deadline = null;
     try { games[room.game].next(room.g, active(room)); settle(room); }
     catch (e) { room.notice = `Time’s up, but the game can’t move on: ${e.message} The host decides.`; }
@@ -237,7 +267,7 @@ export function viewFor(room, me) {
   const wait = !room.g ? null : room.intro ? ids.filter((id) => !room.ready.includes(id)) : m.waiting(room.g, ids);
   return {
     code: room.code, game: room.game, opts: optsFor(room, me, ids), notice: room.notice, step: stepOf(room), playing: !!room.g,
-    me: { id: me.id, host: room.host === me.id, seated: ids.includes(me.id) },
+    me: { id: me.id, host: room.host === me.id, seated: ids.includes(me.id), photoKey: photoKey(me) },
     hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS, played: room.played ?? [],
     timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
     players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id), wish: room.wish?.[p.id] ?? null })),

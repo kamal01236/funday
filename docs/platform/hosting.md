@@ -23,6 +23,10 @@ WSL's own address can't be reached from other computers. `make share` forwards t
 
 A free subdomain (for example from DuckDNS) avoids paying for a domain. Running the script again after `git pull` updates the app.
 
+## How long data is kept
+
+Rooms are deleted after 7 days without a move. Set `KEEP_DAYS` to change it, for example `fly secrets set KEEP_DAYS=14` when a Secret Gift Swap has to wait longer than a week for swap day. Photos go much sooner ([architecture.md](architecture.md#photos)). On Fly.io a sleeping machine deletes what's due when it next starts.
+
 ## Visitor address
 
 The visitor's address (`addressOf` in `limits.js`, used for rate limits and Secret Gift Swap's one person per location) is, in order: the `Fly-Client-IP` header when present (Fly.io's proxy sets it to the real visitor), else the `X-Forwarded-For` entry added by the proxy when `TRUST_PROXY=1`, else the connection's own address. On Fly.io every connection comes from Fly's proxy, so without that header all visitors looked like one address ([D-21](decisions.md#d-21-on-flyio-the-visitors-address-comes-from-fly-client-ip)).

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { GameError } from './games/util.js';
 import * as R from './rooms.js';
 import * as L from './limits.js';
+import * as P from './photos.js';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 3000);
@@ -21,15 +22,20 @@ if (fs.existsSync(SAVE)) {
   try { for (const r of JSON.parse(fs.readFileSync(SAVE, 'utf8'))) R.rooms.set(r.code, r); }
   catch { fs.copyFileSync(SAVE, `${SAVE}.bad`); console.error('Could not read the saved rooms. Kept a copy as rooms.json.bad and started fresh.'); }
 }
+const tidy = () => P.tidy((code) => R.photosOf(R.rooms.get(code)));
 function saveNow() {
   try {
     fs.mkdirSync(DATA, { recursive: true });
     fs.writeFileSync(`${SAVE}.tmp`, JSON.stringify([...R.rooms.values()]), { mode: 0o600 });
     fs.renameSync(`${SAVE}.tmp`, SAVE);
-  } catch (e) { console.error('Could not save rooms:', e.message); }
+  } catch (e) { console.error('Could not save rooms:', e.message); return; }
+  tidy(); // after saving, so a saved room never points at a deleted photo
 }
 let saveTimer = null;
 const save = () => { saveTimer ??= setTimeout(() => { saveTimer = null; saveNow(); }, 500); };
+// Also at startup: a server that sleeps when idle may never reach the hourly clean-up.
+P.open(path.join(DATA, 'photos'));
+R.sweep(); save();
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { saveNow(); process.exit(0); });
 
 // ---- live updates
@@ -112,6 +118,13 @@ async function body(req) {
   return d && typeof d === 'object' && !Array.isArray(d) ? d : {};
 }
 
+async function photoBody(req) {
+  if (!/^image\/jpeg/.test(req.headers['content-type'] || '')) throw new GameError('Send the photo as a JPEG.');
+  const parts = []; let size = 0;
+  for await (const c of req) { if ((size += c.length) > P.MAX_BYTES) throw new GameError('That photo is too big. Try another one.'); parts.push(c); }
+  return Buffer.concat(parts);
+}
+
 const TOO_MANY = 'Too many requests from your network. Wait a minute and try again.';
 async function route(req, res) {
   const url = new URL(req.url, 'http://x'), seg = url.pathname.split('/').filter(Boolean);
@@ -163,6 +176,28 @@ async function route(req, res) {
       }
       res.on('close', () => unpolled(room, p, token));
       return;
+    }
+    if (seg[3] === 'photo') {
+      const p = req.method === 'GET' ? R.playerByPhotoKey(room, url.searchParams.get('key')) : R.playerBy(room, url.searchParams.get('token'));
+      if (!p) return json(res, 403, { error: 'You’re no longer in this room.' });
+      if (req.method === 'POST' && seg.length === 4) {
+        if (limited('upload')) return json(res, 429, { error: TOO_MANY });
+        R.checkPhoto(room, p);
+        const bytes = await photoBody(req);
+        R.checkPhoto(room, p); // the game may have moved on while it arrived
+        R.setPhoto(room, p, P.add(room.code, bytes));
+        save();
+        return json(res, 200, { ok: true });
+      }
+      if (req.method === 'GET' && seg.length === 5) {
+        if (limited('look')) return json(res, 429, { error: TOO_MANY });
+        const file = R.seesPhoto(room, p, seg[4]) && P.read(room.code, seg[4]);
+        if (!file) return json(res, 404, { error: 'Not found.' });
+        // Kept by this browser for an hour at most, so redrawing a screen doesn't fetch it again.
+        res.writeHead(200, { ...HEADERS, 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=3600' });
+        return res.end(file);
+      }
+      return json(res, 404, { error: 'Not found.' });
     }
     if (req.method === 'POST') {
       const d = await body(req);
