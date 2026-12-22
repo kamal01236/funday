@@ -4,13 +4,18 @@ HOST ?= 0.0.0.0
 # `make share` saves the address teammates use here
 -include .share.mk
 PUBLIC_URL ?=
+# Hours a room stays open before it closes (players can extend it). Change with `make start ROOM_HOURS=4`, or in fly.env.
+ROOM_HOURS ?= 2
+# Minutes of warning before a room closes, and hours added when someone taps "Keep playing"
+ROOM_WARN_MINUTES ?= 10
+ROOM_EXTEND_HOURS ?= 1
 
 NODE    := $(shell command -v node)
 UNIT    := $(HOME)/.config/systemd/user/funday.service
 TUNNEL  := $(HOME)/.config/systemd/user/funday-tunnel.service
 CTL     := systemctl --user
 WIN_PS  := powershell.exe -NoProfile -Command
-export PORT HOST PUBLIC_URL
+export PORT HOST PUBLIC_URL ROOM_HOURS ROOM_WARN_MINUTES ROOM_EXTEND_HOURS
 
 .DEFAULT_GOAL := help
 .PHONY: help check start test deploy stop restart status logs uninstall share unshare tunnel untunnel fly fly-logs fly-status
@@ -31,7 +36,7 @@ test: check ## Run the tests
 deploy: check ## Run in the background, and whenever WSL starts
 	@mkdir -p "$(dir $(UNIT))"
 	@printf '%s\n' '[Unit]' 'Description=Fun Day team games' '[Service]' 'WorkingDirectory=$(CURDIR)' \
-	  'Environment="PORT=$(PORT)" "HOST=$(HOST)" "PUBLIC_URL=$(PUBLIC_URL)"' \
+	  'Environment="PORT=$(PORT)" "HOST=$(HOST)" "PUBLIC_URL=$(PUBLIC_URL)" "ROOM_HOURS=$(ROOM_HOURS)" "ROOM_WARN_MINUTES=$(ROOM_WARN_MINUTES)" "ROOM_EXTEND_HOURS=$(ROOM_EXTEND_HOURS)"' \
 	  'ExecStart="$(NODE)" server.js' 'Restart=on-failure' 'RestartSec=3' '[Install]' 'WantedBy=default.target' > "$(UNIT)"
 	@$(CTL) daemon-reload && $(CTL) enable -q funday && $(CTL) restart funday
 	@for i in 1 2 3 4 5 6 7 8 9 10; do curl -fs "http://localhost:$(PORT)/api/games" >/dev/null && $(CTL) -q is-active funday && { echo "Fun Day is running at http://localhost:$(PORT)"; exit 0; }; sleep 1; done; \
@@ -99,7 +104,7 @@ fly: ## Put it online on Fly.io (settings in fly.env)
 	@test -x "$(FLY)" || { echo "flyctl isn't installed. Run: curl -L https://fly.io/install.sh | sh"; exit 1; }
 	@"$(FLY)" auth whoami >/dev/null 2>&1 || { echo "Not signed in to Fly. Run: fly auth login"; exit 1; }
 	@printf '%s\n' 'app = "$(FLY_APP)"' 'primary_region = "$(FLY_REGION)"' '' \
-	  '[env]' '  PUBLIC_URL = "https://$(FLY_APP).fly.dev"' '' \
+	  '[env]' '  PUBLIC_URL = "https://$(FLY_APP).fly.dev"' '  ROOM_HOURS = "$(ROOM_HOURS)"' '  ROOM_WARN_MINUTES = "$(ROOM_WARN_MINUTES)"' '  ROOM_EXTEND_HOURS = "$(ROOM_EXTEND_HOURS)"' '' \
 	  '[http_service]' '  internal_port = 8080' '  force_https = true' '  auto_stop_machines = "stop"' \
 	  '  auto_start_machines = true' '  min_machines_running = 0' '' \
 	  '[http_service.concurrency]' '  type = "connections"' '  soft_limit = 150' '  hard_limit = 200' '' \

@@ -24,6 +24,9 @@ const lastReact = new Map(); // playerId -> time of their last reaction
 const MAX_PLAYERS = 30, AWAY_MS = 20_000;
 const days = Number(process.env.KEEP_DAYS);
 export const KEEP_DAYS = days > 0 ? days : 7; // rooms, and their photos, are deleted after this long without a move
+const setting = (name, def) => { const v = Number(process.env[name]); return v > 0 ? v : def; };
+/** A room closes this long after it's made, so tabs left open don't keep the server awake. In its last minutes anyone can add more time. */
+export const ROOM_MS = setting('ROOM_HOURS', 2) * 3600_000, WARN_MS = setting('ROOM_WARN_MINUTES', 10) * 60_000, EXTEND_MS = setting('ROOM_EXTEND_HOURS', 1) * 3600_000;
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no look-alikes
 const bootedAt = Date.now();
 const online = new Map(); // playerId -> open connections
@@ -48,7 +51,7 @@ export function createRoom(name, gameId, addr = '') {
   const who = text(name, 20, 'your name');
   let code;
   do code = Array.from({ length: 5 }, () => LETTERS[randomInt(LETTERS.length)]).join(''); while (rooms.has(code));
-  const room = { code, host: null, players: [], game: gameId, opts: defaults(gameId), run: 0, seats: [], g: null, notice: '', touched: Date.now(), played: [], wish: {} };
+  const room = { code, host: null, players: [], game: gameId, opts: defaults(gameId), run: 0, seats: [], g: null, notice: '', touched: Date.now(), closesAt: Date.now() + ROOM_MS, played: [], wish: {} };
   const player = addPlayer(room, who);
   player.place = placeOf(room, addr);
   room.host = player.id;
@@ -77,10 +80,16 @@ export function join(room, name, addr = '') {
 }
 export function connected(id) { online.set(id, (online.get(id) || 0) + 1); leftAt.delete(id); }
 export function disconnected(id) {
+  if (!online.has(id)) return; // their room is gone
   const n = (online.get(id) || 1) - 1;
   if (n > 0) online.set(id, n); else { online.delete(id); leftAt.set(id, Date.now()); }
 }
-export function sweep() { for (const [code, r] of rooms) if (Date.now() - r.touched > KEEP_DAYS * 864e5) rooms.delete(code); }
+/** Delete a room and everything kept about its players. Its photos go with the next save. */
+function drop(room) {
+  rooms.delete(room.code);
+  for (const p of room.players) { online.delete(p.id); leftAt.delete(p.id); lastReact.delete(p.id); }
+}
+export function sweep() { for (const r of rooms.values()) if (Date.now() - r.touched > KEEP_DAYS * 864e5) drop(r); }
 
 /** Photos: a game that takes them exports wantsPhoto(), photo(), photos() and dropPhotos(). */
 export function checkPhoto(room, p) {
@@ -130,6 +139,17 @@ export function tick(now = Date.now()) {
   }
   return changed;
 }
+/** Rooms past their time are deleted; rooms entering their last 10 minutes are returned once so everyone sees the warning. */
+export function expire(now = Date.now()) {
+  const closed = [], warned = [];
+  for (const room of rooms.values()) {
+    room.closesAt ??= now + ROOM_MS; // saved before rooms had a closing time
+    if (now >= room.closesAt) { room.ended = 'time'; drop(room); closed.push(room); }
+    else if (now >= room.closesAt - WARN_MS && room.warned !== room.closesAt) { room.warned = room.closesAt; warned.push(room); }
+  }
+  return { closed, warned };
+}
+const closesIn = (room) => (room.closesAt && room.closesAt - Date.now() <= WARN_MS ? Math.max(0, room.closesAt - Date.now()) : null);
 /** A reaction is shown to everyone once and never saved. */
 export function react(room, player, emoji) {
   if (!REACTIONS.includes(emoji)) fail('Unknown reaction.');
@@ -157,7 +177,7 @@ function remove(room, id) {
   const p = here(room).find((x) => x.id === id) ?? fail('That person has already left.');
   if (room.g) p.left = true; else room.players = room.players.filter((x) => x !== p);
   if (room.host === id) room.host = (here(room).find((x) => online.has(x.id)) ?? here(room)[0])?.id ?? null;
-  if (!room.host) { rooms.delete(room.code); return; }
+  if (!room.host) { drop(room); return; }
   if (room.g && active(room).length >= 2) games[room.game].left?.(room.g, active(room));
   settle(room);
 }
@@ -240,6 +260,10 @@ const anyone = {
     settle(room);
   },
   leave(room, d, p) { remove(room, p.id); },
+  extend(room) {
+    if (closesIn(room) === null) return; // someone else already did
+    room.closesAt = Math.max(room.closesAt, Date.now()) + EXTEND_MS;
+  },
   claim(room, d, p) {
     if (online.has(room.host)) fail('The host is back.');
     if (Date.now() - (leftAt.get(room.host) ?? bootedAt) < AWAY_MS) fail('Give the host a few more seconds.');
@@ -269,7 +293,7 @@ export function viewFor(room, me) {
     code: room.code, game: room.game, opts: optsFor(room, me, ids), notice: room.notice, step: stepOf(room), playing: !!room.g,
     me: { id: me.id, host: room.host === me.id, seated: ids.includes(me.id), photoKey: photoKey(me) },
     hostAway: !online.has(room.host), waiting: !!wait, reactions: REACTIONS, played: room.played ?? [],
-    timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null,
+    timeLeft: room.deadline ? Math.max(0, room.deadline - Date.now()) : null, closesIn: closesIn(room), extendBy: EXTEND_MS,
     players: here(room).map((p) => ({ id: p.id, name: p.name, host: p.id === room.host, online: online.has(p.id), seated: !room.g || ids.includes(p.id), todo: !!wait?.includes(p.id), wish: room.wish?.[p.id] ?? null })),
     view: !room.g ? null : room.intro ? { phase: 'intro', ready: room.ready.includes(me.id) } : m.view(room.g, me.id, ids, nameIn(room), m.meta.hostSitsOut ? room.host === me.id && room.master === me.id : room.host === me.id),
   };

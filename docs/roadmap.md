@@ -1,6 +1,6 @@
 # Status and next steps
 
-Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
+Last updated 22 December 2026 (rooms close after 2 hours).
 
 ## Done
 - Thirteen games, playable from start to finish (Clip Club added 18 December 2026; Think Alike, Who Wrote That?, Odd One Out, Fake Definitions, Emoji Riddles, Host Quiz and Draw It On added 18 December 2026, was B-15 to B-21; Swap Shop added 19 December 2026, was B-23 and B-24)
@@ -31,6 +31,7 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - Secret Gift Swap: a redraw could give someone themselves, about 1 in 8 times with 5 players. This was the test that failed now and then; fixed, with a test of 200 redraws (18 December 2026)
 
 - Data is deleted sooner: rooms after 7 days without a move, Swap Shop photos when the game ends or after 24 hours (19 December 2026, D-28, D-29)
+- Rooms close 2 hours after they're created, with a 10-minute warning that anyone can answer by adding an hour; then the room is deleted and every tab disconnected, so the Fly.io machine can stop (22 December 2026, D-30)
 
 ## Not tested yet
 - Swap Shop on real phones: the camera, pinching to zoom, and iPhone photos
@@ -48,9 +49,10 @@ Last updated 18 December 2026 (lobby tickets, rules screen, what's next).
 - **Lost browser data means a lost seat**, including that player's Secret Santa match.
 - **Address headers are trusted as sent.** `Fly-Client-IP` and `X-Forwarded-For` can be faked where no proxy overwrites them, to get round rate limits or one person per location (D-21).
 - **WSL may shut down when idle.** Keep a WSL terminal open while playing.
-- **Fly.io sleeps when idle.** The machine stops once nobody is connected, so the first visit after a quiet spell waits a few seconds while it starts. Rooms survive on the volume. Limits per address: 10 new rooms an hour, 40 joins per 10 minutes, 240 actions a minute; 500 rooms in all.
+- **Fly.io sleeps when idle.** The machine stops once nobody is connected, so the first visit after a quiet spell waits a few seconds while it starts. Rooms survive on the volume until they close (2 hours, or more if extended). Limits per address: 10 new rooms an hour, 40 joins per 10 minutes, 240 actions a minute; 500 rooms in all.
 
 ## To decide
+- Secret Gift Swap and the 2-hour room limit: a swap that waits days for swap day is now deleted unless someone keeps extending it. Exempt it, or let a swap pause instead of closing? (D-30)
 - Secret Gift Swap: agree before or after names are shown? (See D-06 and the open question in [games/gifts.md](games/gifts.md#requirements).)
 
 ## Next

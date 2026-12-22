@@ -107,6 +107,8 @@ The brief said names are shown "if all agree". Showing names first would let a r
 ### D-12 No timer in Secret Gift Swap
 Choosing gifts and agreeing to a draw shouldn't be rushed, and the swap can last days.
 
+Since 22 December 2026 every room, this one included, closes 2 hours after it's created unless players extend it ([D-30](../platform/decisions.md#d-30-rooms-close-2-hours-after-theyre-created)). A swap that waits for a later swap day needs someone to tap "Keep playing" at each warning, or a longer `ROOM_HOURS`. Whether to exempt this game is an open question in the [roadmap](../roadmap.md#to-decide).
+
 ### D-13 A "no" to the gift draw waits until everyone has answered
 Acting on a "no" straight away gave the redrawer away: everyone who had said yes showed as done, so the redrawer was one of the few still "thinking". Now every answer looks the same to others ("done"). The owner later asked for the host to control redraws: the host sees only the number of noes, and only once everyone has answered, so watching the count can't single anyone out. A redraw after the lock deletes the chat, since the old threads belong to old pairs.
 

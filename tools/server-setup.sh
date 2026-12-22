@@ -7,6 +7,9 @@ set -eu
 
 DOMAIN=${1:-}
 PORT=${PORT:-3000}
+ROOM_HOURS=${ROOM_HOURS:-2} # how long a room stays open; players can extend it
+ROOM_WARN_MINUTES=${ROOM_WARN_MINUTES:-10} # warning before it closes
+ROOM_EXTEND_HOURS=${ROOM_EXTEND_HOURS:-1} # added by "Keep playing"
 APP=$(cd "$(dirname "$0")/.." && pwd)
 DATA=/var/lib/funday
 
@@ -42,7 +45,7 @@ After=network.target
 [Service]
 User=funday
 WorkingDirectory=$APP
-Environment=PORT=$PORT HOST=127.0.0.1 DATA_DIR=$DATA PUBLIC_URL=https://$DOMAIN TRUST_PROXY=1
+Environment=PORT=$PORT HOST=127.0.0.1 DATA_DIR=$DATA PUBLIC_URL=https://$DOMAIN TRUST_PROXY=1 ROOM_HOURS=$ROOM_HOURS ROOM_WARN_MINUTES=$ROOM_WARN_MINUTES ROOM_EXTEND_HOURS=$ROOM_EXTEND_HOURS
 ExecStart=$NODE server.js
 Restart=always
 RestartSec=3

@@ -35,11 +35,11 @@ The live view also carries `timeLeft` (milliseconds, or null) and the reaction l
 
 ## Room state
 
-`code, host, players[{id, token, name, left}], game, opts, run, seats[ids], g (game state or null), notice, touched, deadline, armed, intro, ready[ids], played[game ids], wish{playerId: game}`
+`code, host, players[{id, token, name, left}], game, opts, run, seats[ids], g (game state or null), notice, touched, closesAt, warned, deadline, armed, intro, ready[ids], played[game ids], wish{playerId: game}`
 
-`deadline` is when the turn timer runs out (or null). `armed` is the step it was set for, so it's only set once per step.
+`closesAt` is when the room closes, `warned` the `closesAt` that everyone was last warned about ([rooms.md](rooms.md#shared-by-every-game)). `deadline` is when the turn timer runs out (or null). `armed` is the step it was set for, so it's only set once per step.
 
-Rooms are kept in memory and saved to `data/rooms.json` within half a second of a change. They're deleted after 7 days without a move (`KEEP_DAYS` changes it). The check runs at startup and every hour.
+Rooms are kept in memory and saved to `data/rooms.json` within half a second of a change. They're deleted after 7 days without a move (`KEEP_DAYS` changes it). The check runs at startup and every hour. Separately, `expire()` runs every second and deletes rooms past `closesAt`: the server sends their open streams `{gone: true, why: 'time'}` and ends them, so no connection is left to keep the machine awake. Deleting a room, whether it closed, went 7 days without a move or lost its last player, also clears what the server holds in memory about its players. The next save rewrites `rooms.json` without it, and the photo clean-up after that save deletes its folder in `data/photos/`.
 
 ## Photos
 

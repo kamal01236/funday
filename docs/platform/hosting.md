@@ -10,7 +10,7 @@ WSL's own address can't be reached from other computers. `make share` forwards t
 
 ## Fly.io
 
-`make fly` puts it on Fly.io: one machine at most (`--ha=false`, scaled to 1), built from the `Dockerfile`, which Fly stops when no one is connected and starts again on the next visit (a few seconds). Rooms are saved on a volume at `/data`.
+`make fly` puts it on Fly.io: one machine at most (`--ha=false`, scaled to 1), built from the `Dockerfile`, which Fly stops when no one is connected and starts again on the next visit (a few seconds). `fly scale count 1` keeps it at one machine at most: Fly's autostart only wakes machines that exist and never adds one. An open tab is a connection, so rooms close 2 hours after they're made unless someone extends them ([rooms.md](rooms.md#shared-by-every-game)); after that no tab keeps the machine awake. Rooms are saved on a volume at `/data`.
 
 ## Running on a cloud VM
 
@@ -25,7 +25,20 @@ A free subdomain (for example from DuckDNS) avoids paying for a domain. Running 
 
 ## How long data is kept
 
-Rooms are deleted after 7 days without a move. Set `KEEP_DAYS` to change it, for example `fly secrets set KEEP_DAYS=14` when a Secret Gift Swap has to wait longer than a week for swap day. Photos go much sooner ([architecture.md](architecture.md#photos)). On Fly.io a sleeping machine deletes what's due when it next starts.
+Rooms close 2 hours after they're made, unless players extend them. Three settings control it, and their defaults are written out wherever the app is deployed:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `ROOM_HOURS` | 2 | How long a room stays open after it's made |
+| `ROOM_WARN_MINUTES` | 10 | How long before closing everyone sees the warning and the "Keep playing" button |
+| `ROOM_EXTEND_HOURS` | 1 | How much time one tap of "Keep playing" adds |
+
+Where to change them (`ROOM_HOURS` as the example):
+- Fly.io: `[env]` in `fly.toml`, which GitHub Actions deploys. Edit it there and push, or set `ROOM_HOURS=4` in `fly.env` and run `make fly`, which rewrites `fly.toml`.
+- WSL: `make start ROOM_HOURS=4` or `make deploy ROOM_HOURS=4`.
+- Cloud VM: `sudo ROOM_HOURS=4 sh tools/server-setup.sh <domain>`.
+
+Fractions work, such as `1.5` or `ROOM_EXTEND_HOURS=0.5` for half an hour. A missing, zero or invalid value uses the default. Rooms that are extended past that are still deleted after 7 days without a move. Set `KEEP_DAYS` to change that. Photos go much sooner ([architecture.md](architecture.md#photos)). On Fly.io a sleeping machine deletes what's due when it next starts.
 
 ## Visitor address
 

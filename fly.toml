@@ -3,6 +3,9 @@ primary_region = "iad"
 
 [env]
   PUBLIC_URL = "https://funday.fly.dev"
+  ROOM_HOURS = "2"
+  ROOM_WARN_MINUTES = "10"
+  ROOM_EXTEND_HOURS = "1"
 
 [http_service]
   internal_port = 8080

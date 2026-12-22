@@ -18,6 +18,7 @@ Source: the project owner's brief, 11 December 2026, plus later requests (dated)
 | S8 | If the host is offline for 20 seconds, anyone can take over | Decided |
 | S9 | Works on phones and laptops | Decided |
 | S10 | Emoji reactions for everyone, an optional turn timer, progress, confetti: "more interactive and fun" (14 December) | Asked for, details decided |
+| S11 | A room closes 2 hours after it's created. Everyone is warned before then and can extend it; otherwise the room is deleted and every open tab is disconnected (22 December) | Asked for; 10-minute warning, anyone extends by 1 hour, decided with the owner |
 
 ## A game's life
 
@@ -43,4 +44,5 @@ Each game's phases are in its sheet, under "Flow".
 - **Host sits out:** a game can set `meta.hostSitsOut` (Host Quiz). The host then has no seat: never waited for, never scored, still has every host button, and the side list says “running it” ([D-26](decisions.md)).
 - **Secret settings:** an option marked `secret: true` (a host's own answers) reaches only the host in the lobby, and during a game only the host who runs it without playing (`room.master`), never someone who becomes host later ([D-25](decisions.md)).
 - **Mid-game switches:** a game can export `flip(g, key)` and list switches in `view().switches`; the host sees a button for each.
+- **Closing time:** a room closes 2 hours after it's created (`room.closesAt`). In the last 10 minutes everyone sees a countdown and a "Keep playing" button; one tap from anyone adds an hour for the whole room. All three times are settings ([hosting.md](hosting.md#how-long-data-is-kept)). If nobody taps, the room and its game are deleted, and every open tab is told why and sent home. This applies to every game, Secret Gift Swap included ([D-30](decisions.md#d-30-rooms-close-2-hours-after-theyre-created)).
 - **Points** reset with every game; there's no scoreboard across games yet ([B-07](../backlog.md#b-07)).

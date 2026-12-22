@@ -4,7 +4,7 @@ Why the shared parts (server, rooms, hosting) are the way they are. A decision a
 
 **Adding one:** take the next free ID (below), add a row to the index, and write the entry here if it's about the platform, or in the game's sheet if it's about one game. Don't edit old entries: replace them with a new one and mark the old one "Replaced by D-xx".
 
-**Next free ID: D-30**
+**Next free ID: D-31**
 
 | ID | Date | Decision | Where |
 |---|---|---|---|
@@ -37,6 +37,7 @@ Why the shared parts (server, rooms, hosting) are the way they are. A decision a
 | D-27 | 2026-12-18 | Draw It On: stars during the show, not a vote at the end | [sketch](../games/sketch.md#decisions) |
 | D-28 | 2026-12-19 | Photos are kept briefly, in their own files | here |
 | D-29 | 2026-12-19 | Rooms are deleted after 7 days | here |
+| D-30 | 2026-12-22 | Rooms close 2 hours after they're created | here |
 
 ### D-01 Run on a server
 Secret gift pairs, lies and anonymous authors must not reach other players' browsers, where developer tools would show them. A server can send each player only their own view.
@@ -94,3 +95,6 @@ Swap Shop needs photos. They aren't in `rooms.json`, which is rewritten whole on
 
 ### D-29 Rooms are deleted after 7 days
 The owner asked for 7 days instead of 30. A Secret Gift Swap with no moves for a week is deleted too, pairs included; `KEEP_DAYS` is there for that. The check also runs at startup, because a server that sleeps when idle may never reach the hourly one.
+
+### D-30 Rooms close 2 hours after they're created
+The owner asked for it so that tabs left open don't keep the Fly.io machine running: Fly stops the machine only once nobody is connected, and every open tab holds a connection. The clock starts when the room is created, not at the last move. In the last 10 minutes everyone sees a warning, and anyone can add an hour, so a group that's still playing isn't cut off when the host has stepped away. A second tap during the same warning adds nothing, so two people tapping at once don't add two hours. If nobody extends, the room is deleted, not just disconnected. That was the owner's choice, made knowing it affects Secret Gift Swap, which used to wait days for swap day and now has to finish within the room's time or be extended. `ROOM_HOURS` changes the limit. Rooms saved before this change get 2 hours from the first check after the server starts.

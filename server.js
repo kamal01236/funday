@@ -51,18 +51,24 @@ function deliver(s, data, code) {
   json(s.res, 200, { v: version(code), data });
 }
 function broadcast(room) {
-  versions.set(room.code, version(room.code) + 1);
+  const live = R.rooms.get(room.code) === room; // not deleted, and not a new room that got the same code
+  if (live) versions.set(room.code, version(room.code) + 1); // a deleted room leaves no counter behind
   for (const s of [...(streams.get(room.code) ?? [])]) {
-    const p = R.rooms.has(room.code) && R.playerBy(room, s.token);
+    const p = live && R.playerBy(room, s.token);
     if (p) deliver(s, R.viewFor(room, p), room.code);
-    else if (s.poll) deliver(s, { gone: true }, room.code);
-    else { send(s.res, { gone: true }); s.res.end(); }
+    else if (s.poll) deliver(s, { gone: true, why: room.ended }, room.code);
+    else { send(s.res, { gone: true, why: room.ended }); s.res.end(); }
   }
 }
 setInterval(() => { for (const set of streams.values()) for (const s of set) if (!s.poll) s.res.write(': ping\n\n'); }, 25_000).unref();
 setInterval(() => { L.forget(); }, 600_000).unref();
 setInterval(() => { R.sweep(); for (const c of versions.keys()) if (!R.rooms.has(c)) versions.delete(c); save(); }, 3600_000).unref();
-setInterval(() => { const changed = R.tick(); for (const room of changed) broadcast(room); if (changed.length) save(); }, 1000).unref();
+setInterval(() => {
+  const changed = R.tick(), { closed, warned } = R.expire();
+  for (const room of [...changed, ...warned, ...closed]) broadcast(room); // a closed room's tabs are told, then disconnected
+  for (const room of closed) versions.delete(room.code);
+  if (changed.length || closed.length) save();
+}, 1000).unref();
 function shout(room, data) { for (const s of [...(streams.get(room.code) ?? [])]) deliver(s, data, room.code); }
 // A polling player counts as online from their first poll until a few seconds after their last one ends.
 const pollers = new Map(); // token -> { open: polls waiting, timer: marks them offline once none are }
@@ -74,7 +80,7 @@ function polled(room, p, token) {
 function unpolled(room, p, token) {
   const q = pollers.get(token);
   if (!q || --q.open > 0) return;
-  q.timer = setTimeout(() => { pollers.delete(token); R.disconnected(p.id); if (R.rooms.has(room.code)) broadcast(room); }, 8000);
+  q.timer = setTimeout(() => { pollers.delete(token); R.disconnected(p.id); if (R.rooms.get(room.code) === room) broadcast(room); }, 8000);
 }
 
 // ---- http
@@ -145,8 +151,9 @@ async function route(req, res) {
       save();
       return json(res, 200, { code: room.code, token: player.token });
     }
-    const room = R.getRoom(seg[2] ?? '');
-    if (!room) return json(res, 404, { error: 'We can’t find a room with that code. Check it and try again.' });
+    const room = R.getRoom(seg[2] ?? ''), NO_ROOM = 'We can’t find a room with that code. Check it and try again.';
+    if (!room) return json(res, 404, { error: NO_ROOM });
+    const closed = () => R.rooms.get(room.code) !== room; // it closed while the request arrived
     if (seg.length === 3 && req.method === 'GET') return json(res, 200, { code: room.code, game: room.game, playing: !!room.g });
     if ((seg[3] === 'events' || seg[3] === 'poll') && req.method === 'GET' && limited('watch')) return json(res, 429, { error: TOO_MANY });
     if (seg[3] === 'events' && req.method === 'GET') {
@@ -184,6 +191,7 @@ async function route(req, res) {
         if (limited('upload')) return json(res, 429, { error: TOO_MANY });
         R.checkPhoto(room, p);
         const bytes = await photoBody(req);
+        if (closed()) return json(res, 404, { error: NO_ROOM });
         R.checkPhoto(room, p); // the game may have moved on while it arrived
         R.setPhoto(room, p, P.add(room.code, bytes));
         save();
@@ -201,6 +209,7 @@ async function route(req, res) {
     }
     if (req.method === 'POST') {
       const d = await body(req);
+      if (closed()) return json(res, 404, { error: NO_ROOM });
       if (seg[3] === 'join') {
         if (limited('join')) return json(res, 429, { error: TOO_MANY });
         const p = R.join(room, d.name, who);

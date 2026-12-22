@@ -17,6 +17,7 @@ export const meta = {
     'Latecomers can join until the reveal. Before the draw locks they’re added to it. After it locks they pick their gifts and are slotted in: they give a gift nobody else is giving yet, and one or two givers who haven’t started chatting are given new recipients (their gift stays the same) and are told so. If every giver has already chatted, the newcomer waits and isn’t in this swap.',
     'One person per location: you can’t join the same swap twice from one network.',
     'After the gifts are handed over, the host can reveal the pairs. Only the host sees who gave to whom; everyone else still sees only their own gift.',
+    'The room closes a set time after it was made (2 hours unless whoever runs the site changed it), pairs and chat included. Shortly before it closes, everyone is warned and anyone can tap “Keep playing” to add more time.',
   ],
   options: [
     { key: 'occasion', label: 'Occasion', text: 40, def: 'Secret Santa' },

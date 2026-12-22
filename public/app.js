@@ -102,9 +102,10 @@ function enter(c, t) {
   connect();
 }
 function receive(d) {
-  if (d.gone) return gone('You’re no longer in that room.');
+  if (d.gone) return gone(d.why === 'time' ? 'The room closed: its time ran out. Start a new one to keep playing.' : 'You’re no longer in that room.');
   if (d.react) return float(d.react);
-  S = d; S.until = d.timeLeft === null ? null : Date.now() + d.timeLeft; render();
+  S = d; S.until = d.timeLeft === null ? null : Date.now() + d.timeLeft;
+  S.closeAt = d.closesIn == null ? null : Date.now() + d.closesIn; render();
 }
 let polling = false; // some proxies (Cloudflare quick tunnels) hold the event stream back, so ask for updates instead
 function connect() {
@@ -198,9 +199,11 @@ function mountPhoto() {
 }
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const redrawStage = () => { setHTML($('#stage'), stage(gameOf(S.game))); paint(); };
+const span = (ms) => { const m = Math.round(ms / 60_000); return m % 60 ? n(m, 'minute') : n(m / 60, 'hour'); };
 function notice() {
   let h = S.notice ? `<div class="banner">${esc(S.notice)}</div>` : '';
   if (S.hostAway && !S.me.host) h += '<div class="banner">The host is offline.<button class="btn" id="claim" data-do="claim">Become host</button></div>';
+  if (S.closeAt) h += `<div class="banner" role="alert">This room closes in ${n(Math.max(1, Math.ceil((S.closeAt - Date.now()) / 60_000)), 'minute')}.<button class="btn" id="extend" data-do="extend">Keep playing (${span(S.extendBy)} more)</button></div>`;
   return h;
 }
 function side() {
@@ -306,6 +309,7 @@ function chat(to, title, hint, msgs, placeholder) {
 function tickClock() {
   const el = $('#clock');
   if (!el) return;
+  if (S?.closeAt) setHTML($('#notice'), notice()); // the closing countdown
   const left = S?.until ? Math.max(0, Math.ceil((S.until - Date.now()) / 1000)) : null;
   el.hidden = left === null;
   if (left === null) return;
@@ -720,6 +724,7 @@ const clicks = {
   lobby: () => doIt('lobby'),
   flip: (key) => doIt('flip', { key }),
   claim: () => doIt('claim'),
+  extend: () => doIt('extend'),
   kick(id) { const p = S.players.find((x) => x.id === id); if (p && confirm(`Remove ${p.name} from the room?`)) doIt('kick', { id }); },
   leave: () => confirm('Leave this room? You won’t be able to pick up where you left off.') && doIt('leave'),
   storyvote(id) { ui.story = +id; redrawStage(); },
