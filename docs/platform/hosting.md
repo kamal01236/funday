@@ -10,7 +10,7 @@ WSL's own address can't be reached from other computers. `make share` forwards t
 
 ## Fly.io
 
-`make fly` puts it on Fly.io: one machine at most (`--ha=false`, scaled to 1), built from the `Dockerfile`, which Fly stops when no one is connected and starts again on the next visit (a few seconds). `fly scale count 1` keeps it at one machine at most: Fly's autostart only wakes machines that exist and never adds one. An open tab is a connection, so rooms close 2 hours after they're made unless someone extends them ([rooms.md](rooms.md#shared-by-every-game)); after that no tab keeps the machine awake. Rooms are saved on a volume at `/data`.
+`make fly` puts it on Fly.io: one machine at most (`--ha=false`, scaled to 1), built from the `Dockerfile`, which Fly stops when no one is connected and starts again on the next visit (a few seconds). `fly scale count 1` keeps it at one machine at most: Fly's autostart only wakes machines that exist and never adds one. An open tab is a connection, so rooms close 2 hours after they're made unless someone extends them ([rooms.md](rooms.md#shared-by-every-game)); after that no tab keeps the machine awake. Rooms are saved on a volume at `/data`. The machine has 256 MB of memory (`[[vm]]` in `fly.toml`, also written by `make fly`), and the `Dockerfile` caps Node's heap at 160 MB (`NODE_OPTIONS=--max-old-space-size=160`) so it stays under that. If `fly machine list` shows more memory, the machine was made before that setting: run `fly scale memory 256 -a funday`.
 
 ## Running on a cloud VM
 
